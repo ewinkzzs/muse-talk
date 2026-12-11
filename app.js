@@ -135,12 +135,15 @@ function avatar(name, size, extraClass = "", singleInitial = false) {
   item.style.height = `${size}px`;
   item.setAttribute("aria-hidden", "true");
   item.textContent = singleInitial ? initials(name).charAt(0) : initials(name);
+  decorateAvatar(item, name);
   return item;
 }
 
 function normalizeUrl(value) {
   const url = new URL(value.trim());
-  if (url.protocol !== "https:") {
+  // http hanya untuk server uji di komputer sendiri.
+  const local = url.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  if (url.protocol !== "https:" && !local) {
     throw new Error("Alamat Supabase harus memakai https.");
   }
   return url.origin;
@@ -423,7 +426,7 @@ function notifyNewMessages(messages) {
   if (!document.hidden && document.hasFocus()) return;
   const message = fresh[fresh.length - 1];
   const notification = new Notification(`${message.from || "Anggota"} di ${(teamRooms(currentDoc).find((room) => room.id === roomOfMessage(message)) || { name: currentRoomName }).name}`, {
-    body: String(message.text || "").slice(0, 160),
+    body: messagePreviewText(message).slice(0, 160),
     tag: `musetalk-bridge-${messageKey(message)}`
   });
   notification.onclick = () => {
@@ -592,6 +595,20 @@ function render(doc) {
     stateLine.textContent = presence.text;
     info.append(nameLine, stateLine);
     item.append(avatarWrap, info);
+    if (canEditAvatar(member)) {
+      item.classList.add("member-editable");
+      item.tabIndex = 0;
+      item.setAttribute("role", "button");
+      item.title = "Ganti foto profil";
+      item.setAttribute("aria-label", `${member.name}, ganti foto profil`);
+      item.addEventListener("click", () => openAvatarForm(member));
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openAvatarForm(member);
+        }
+      });
+    }
     membersList.append(item);
   }
   if (members.length === 0) {
@@ -664,7 +681,7 @@ function render(doc) {
       author.textContent = `${quoted.from || "Tanpa nama"}:`;
       const quotedText = quoted.deleted
         ? "Pesan ini telah ditarik"
-        : String(quoted.text || "").slice(0, 95) + (String(quoted.text || "").length > 95 ? "..." : "");
+        : messagePreviewText(quoted).slice(0, 95) + (messagePreviewText(quoted).length > 95 ? "..." : "");
       quote.append(author, document.createTextNode(` ${quotedText}`));
       bubble.append(quote);
     }
@@ -674,11 +691,18 @@ function render(doc) {
       bubble.classList.add("has-team-card");
       bubble.append(teamBody);
     } else {
-      const text = document.createElement("p");
-      text.className = message.deleted ? "msg-deleted" : "msg-text";
-      if (message.deleted) text.textContent = "Pesan ini telah ditarik";
-      else appendMentionText(text, message.text || "");
-      bubble.append(text);
+      const mediaBlock = message.deleted ? null : renderMediaBlock(message.media);
+      if (mediaBlock) {
+        bubble.classList.add("has-media");
+        bubble.append(mediaBlock);
+      }
+      if (message.deleted || message.text || !mediaBlock) {
+        const text = document.createElement("p");
+        text.className = message.deleted ? "msg-deleted" : "msg-text";
+        if (message.deleted) text.textContent = "Pesan ini telah ditarik";
+        else appendMentionText(text, message.text || "");
+        bubble.append(text);
+      }
     }
     if (!message.deleted) bubble.append(messageActions(message, own));
 
@@ -709,7 +733,7 @@ function render(doc) {
 
 function setReplyTo(message) {
   replyToMessage = message;
-  const text = String(message.text || "").replace(/\s+/g, " ").slice(0, 120);
+  const text = messagePreviewText(message).replace(/\s+/g, " ").slice(0, 120);
   quoteBarText.textContent = `Membalas ${message.from || "anggota"}: ${text}`;
   quoteBar.hidden = false;
   messageInput.focus();
@@ -724,11 +748,11 @@ function clearReply() {
 
 async function copyMessage(message) {
   try {
-    await navigator.clipboard.writeText(String(message.text || ""));
+    await navigator.clipboard.writeText(messagePreviewText(message));
     setStatus("Pesan disalin.");
   } catch (_) {
     const area = document.createElement("textarea");
-    area.value = String(message.text || "");
+    area.value = messagePreviewText(message);
     area.style.position = "fixed";
     area.style.opacity = "0";
     document.body.append(area);
@@ -838,7 +862,7 @@ function renderSearchResults() {
   }
   const matches = currentMessages
     .filter((message) => !message.deleted && (
-      String(message.text || "").toLocaleLowerCase("id-ID").includes(query) ||
+      messagePreviewText(message).toLocaleLowerCase("id-ID").includes(query) ||
       String(message.from || "").toLocaleLowerCase("id-ID").includes(query)
     ))
     .slice(-30)
@@ -858,7 +882,7 @@ function renderSearchResults() {
       meta.textContent = `${message.from || "Tanpa nama"} · ${formatTime(message.ts)}`;
       const text = document.createElement("span");
       text.className = "search-result-text";
-      text.textContent = String(message.text || "").slice(0, 180);
+      text.textContent = messagePreviewText(message).slice(0, 180);
       button.append(meta, text);
       button.addEventListener("click", () => jumpToMessage(message));
       searchResults.append(button);
@@ -1021,11 +1045,11 @@ sendForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!config || busy) return;
   const text = messageInput.value.trim();
-  if (!text) return;
+  if (!text && !pendingMedia) return;
 
   busy = true;
   setError("");
-  setStatus("Mengirim pesan...", 0);
+  setStatus(pendingMedia ? "Mengunggah file..." : "Mengirim pesan...", 0);
   const random = Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0");
   const mentions = extractMentions(text);
   const message = {
@@ -1043,6 +1067,10 @@ sendForm.addEventListener("submit", async (event) => {
   const sentAt = message.ts;
 
   try {
+    if (pendingMedia) {
+      message.media = await uploadPendingMedia();
+      setStatus("Mengirim pesan...", 0);
+    }
     const doc = await writeWithRetry({
       message,
       apply(docToUpdate) {
@@ -1054,6 +1082,7 @@ sendForm.addEventListener("submit", async (event) => {
     messageInput.value = "";
     mentionPopover.hidden = true;
     clearReply();
+    clearPendingMedia();
     chatViewport.scrollTop = chatViewport.scrollHeight;
     setStatus("Pesan terkirim.");
   } catch (error) {
@@ -1208,6 +1237,7 @@ document.addEventListener("visibilitychange", () => {
 
 updateNotificationButton();
 initFeatures();
+initMedia();
 applyTheme(localStorage.getItem(THEME_KEY) || "dark");
 if (config) {
   showChat();

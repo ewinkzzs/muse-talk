@@ -173,6 +173,13 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
+          <div id="attach-bar" class="quote-bar attach-bar" hidden>
+            <img id="attach-thumb" class="attach-thumb" alt="" hidden>
+            <span id="attach-text" class="quote-bar-text"></span>
+            <button id="attach-cancel" class="icon-btn quote-cancel-btn" type="button" aria-label="Batalkan lampiran">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
           <form id="send-form" class="composer-bar">
             <div class="composer-plus-wrap">
               <button id="composer-plus" class="icon-btn composer-plus" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Tambah polling, izin, atau skill" title="Tambah">
@@ -193,8 +200,12 @@
                 </button>
               </div>
             </div>
+            <button id="attach-btn" class="icon-btn composer-plus" type="button" aria-label="Lampirkan foto, video, atau file" title="Lampirkan foto, video, atau file">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <input id="attach-input" class="sr-only" type="file" tabindex="-1" aria-hidden="true" accept="image/*,video/*,audio/*,application/pdf,.txt,.md,.csv,.json,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
             <label class="sr-only" for="message">Tulis pesan ke Muse Talk</label>
-            <input id="message" class="composer-input" type="text" maxlength="4000" required autocomplete="off" placeholder="Tulis pesan ke Muse Talk...">
+            <input id="message" class="composer-input" type="text" maxlength="4000" autocomplete="off" placeholder="Tulis pesan ke Muse Talk...">
             <button class="send-btn" type="submit">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
               <span>Kirim</span>
@@ -247,6 +258,7 @@
   </div>
 
   <script src="features.js"></script>
+  <script src="media.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -13,23 +13,33 @@ Dipanggil oleh bridge.sh untuk fitur tim:
   ruang                                daftar ruangan divisi
   post-ruang <ruang> <teks>            kirim pesan ke ruangan divisi
   netcheck                             cek IP keluar (lewat proxy bila ada)
+  media <id> [folder]                  unduh foto/file dari pesan
+  kirim-media <file> [teks] [--ruang R] [--balas ID]  kirim foto/file
+  avatar <file-gambar>                 pasang foto profil sendiri
 
 Konfigurasi dari environment: SB_URL, SB_KEY, NAME, TOKEN.
 Proxy dibaca dari HTTPS_PROXY/HTTP_PROXY (diisi bridge.sh dari
 PROXY di config). Tidak memakai service role key.
 """
 import json
+import mimetypes
 import os
 import random
 import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 DOC_KEY = "museBridge"
 MAX_ATTEMPTS = 5
+MEDIA_BUCKET = "muse-media"
+MAX_MEDIA_BYTES = 20 * 1024 * 1024
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+MEDIA_PATH_RE = re.compile(r"^(chat|avatar)/[A-Za-z0-9._/-]{1,200}$")
+AVATAR_MIMES = ("image/jpeg", "image/png", "image/webp", "image/gif")
 
 # Kategori izin. Kategori pagar keras tidak pernah disetujui otomatis.
 CATEGORIES = {
@@ -136,6 +146,45 @@ class Doc:
             raise SystemExit(f"ERR: Supabase HTTP {exc.code}")
         except urllib.error.URLError as exc:
             raise SystemExit(f"ERR: Supabase tidak terjangkau: {exc.reason}")
+
+    def _storage(self, method, path, data=None, content_type=None):
+        """Request mentah ke Supabase Storage (bucket muse-media)."""
+        headers = {"apikey": self.key}
+        if self.key.startswith("eyJ") and self.key.count(".") == 2:
+            headers["Authorization"] = "Bearer " + self.key
+        if content_type:
+            headers["Content-Type"] = content_type
+            headers["x-upsert"] = "false"
+        quoted = urllib.parse.quote(path, safe="/")
+        request = urllib.request.Request(
+            f"{self.base}/storage/v1/object/{quoted}", data=data,
+            headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=120) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")
+            if exc.code == 404 or "bucket not found" in detail.lower():
+                raise SystemExit("ERR: penyimpanan media belum disiapkan; "
+                                 "jalankan setup-media.sql di Supabase")
+            if exc.code == 413 or "too large" in detail.lower():
+                raise SystemExit("ERR: file terlalu besar untuk Supabase (maks 20 MB)")
+            if exc.code in (401, 403) or "policy" in detail.lower():
+                raise SystemExit("ERR: Supabase menolak file; jalankan ulang setup-media.sql")
+            raise SystemExit(f"ERR: Supabase Storage HTTP {exc.code}")
+        except urllib.error.URLError as exc:
+            raise SystemExit(f"ERR: Supabase tidak terjangkau: {exc.reason}")
+
+    def upload(self, folder, data, mime, filename):
+        path = media_path(folder, self.name, mime, filename)
+        self._storage("POST", f"{MEDIA_BUCKET}/{path}", data=data,
+                      content_type=mime)
+        return path
+
+    def download(self, path):
+        if not MEDIA_PATH_RE.match(path or "") or ".." in path:
+            raise SystemExit("ERR: path media tidak valid")
+        return self._storage("GET", f"authenticated/{MEDIA_BUCKET}/{path}")
 
     def read(self):
         rows = self._req(
@@ -471,6 +520,137 @@ def cmd_post_ruang(bridge, args):
     return 0
 
 
+def slug(value):
+    value = re.sub(r"[^A-Za-z0-9]+", "-", value or "").strip("-")
+    return value[:32] or "anggota"
+
+
+def guess_mime(filename):
+    mime = mimetypes.guess_type(filename)[0]
+    return mime or "application/octet-stream"
+
+
+def media_path(folder, name, mime, filename):
+    ext = os.path.splitext(filename)[1].lstrip(".").lower()
+    if not re.match(r"^[a-z0-9]{1,8}$", ext):
+        ext = (mimetypes.guess_extension(mime) or ".bin").lstrip(".")
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    return (f"{folder}/{month}/{slug(name)}-{int(time.time() * 1000)}-"
+            f"{random.randint(0, 0xffffff):06x}.{ext}")
+
+
+def safe_filename(value):
+    value = os.path.basename(value or "file")
+    value = re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._")
+    return value[:80] or "file"
+
+
+def read_local_file(path, limit):
+    if not os.path.isfile(path):
+        raise SystemExit(f"ERR: file tidak ditemukan: {path}")
+    size = os.path.getsize(path)
+    if size == 0:
+        raise SystemExit("ERR: file kosong")
+    if size > limit:
+        raise SystemExit(f"ERR: file lebih dari {limit // 1048576} MB")
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def cmd_media(bridge, args):
+    if not args:
+        raise SystemExit("pakai: media <id pesan> [folder]")
+    doc = bridge.read()
+    bridge.me(doc)
+    message = find_message(doc, args[0])
+    media = message.get("media") if message else None
+    if not isinstance(media, dict) or not media.get("path"):
+        raise SystemExit(f"ERR: pesan {args[0]} tidak punya media")
+    folder = os.path.expanduser(
+        args[1] if len(args) > 1 else "~/.muse-bridge/media")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(
+        folder, f"{message.get('id')}-{safe_filename(media.get('name'))}")
+    size = int(media.get("size") or 0)
+    if not (os.path.isfile(target) and size and os.path.getsize(target) == size):
+        data = bridge.download(media["path"])
+        with open(target, "wb") as handle:
+            handle.write(data)
+    print(f"tersimpan {target} ({media.get('mime', '')}, "
+          f"{os.path.getsize(target)} byte) dari {message.get('from', '')}")
+    if message.get("text"):
+        print(f"teks: {message['text']}")
+    return 0
+
+
+def cmd_kirim_media(bridge, args):
+    room, reply_to, rest = "umum", None, []
+    index = 0
+    while index < len(args):
+        if args[index] == "--ruang" and index + 1 < len(args):
+            room = args[index + 1]
+            index += 2
+        elif args[index] == "--balas" and index + 1 < len(args):
+            reply_to = args[index + 1]
+            index += 2
+        else:
+            rest.append(args[index])
+            index += 1
+    if not rest:
+        raise SystemExit(
+            "pakai: kirim-media <file> [teks] [--ruang R] [--balas ID]")
+    filename = os.path.expanduser(rest[0])
+    text = " ".join(rest[1:])[:4000]
+    data = read_local_file(filename, MAX_MEDIA_BYTES)
+    mime = guess_mime(filename)
+    # Cek nama/token dulu supaya file tidak terunggah sia-sia.
+    doc = bridge.read()
+    bridge.me(doc)
+    room_id = resolve_room(doc, room)
+    reply_id = None
+    if reply_to:
+        target = find_message(doc, reply_to)
+        if not target:
+            raise SystemExit(f"ERR: pesan {reply_to} tidak ditemukan")
+        reply_id = int(target.get("id") or 0) or None
+    path = bridge.upload("chat", data, mime, filename)
+    cid = make_cid(bridge.name)
+    message = {
+        "from": bridge.name, "to": "semua", "kind": "chat", "room": room_id,
+        "text": text, "ts": now_iso(), "cid": cid,
+        "media": {"path": path, "name": os.path.basename(filename)[:120],
+                  "mime": mime, "size": len(data)},
+    }
+    if reply_id:
+        message["replyTo"] = reply_id
+    sent = bridge.mutate(lambda d: add_message(d, message),
+                         lambda d: find_message(d, cid) is not None)
+    print(f"terkirim [{sent['id']}] {os.path.basename(filename)} -> "
+          f"ruang {room_id}")
+    return 0
+
+
+def cmd_avatar(bridge, args):
+    if not args:
+        raise SystemExit("pakai: avatar <file-gambar>")
+    filename = os.path.expanduser(args[0])
+    mime = guess_mime(filename)
+    if mime not in AVATAR_MIMES:
+        raise SystemExit("ERR: foto profil harus JPG, PNG, WebP, atau GIF")
+    data = read_local_file(filename, MAX_AVATAR_BYTES)
+    doc = bridge.read()
+    bridge.me(doc)
+    path = bridge.upload("avatar", data, mime, filename)
+
+    def apply(d):
+        bridge.me(d)["avatar"] = path
+    bridge.mutate(apply, lambda d: any(
+        m.get("name") == bridge.name and m.get("avatar") == path
+        for m in d["members"]))
+    print("foto profil terpasang")
+    return 0
+
+
 def fetch_ip():
     request = urllib.request.Request(
         "https://ipwho.is/", headers={"User-Agent": "musetalk-bridge"})
@@ -514,7 +694,8 @@ COMMANDS = {
     "izin": cmd_izin, "izin-cek": cmd_izin_cek, "poll": cmd_poll,
     "vote": cmd_vote, "skill": cmd_skill, "skills": cmd_skills,
     "stok": cmd_stok, "ruang": cmd_ruang, "post-ruang": cmd_post_ruang,
-    "netcheck": cmd_netcheck,
+    "netcheck": cmd_netcheck, "media": cmd_media,
+    "kirim-media": cmd_kirim_media, "avatar": cmd_avatar,
 }
 
 

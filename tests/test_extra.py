@@ -39,6 +39,16 @@ class FakeDoc(bx.Doc):
         self.writes += 1
         self.store = copy.deepcopy(doc)
 
+    def _storage(self, method, path, data=None, content_type=None):
+        self.objects = getattr(self, "objects", {})
+        if method == "POST":
+            self.objects[path] = (data, content_type)
+            return b"{}"
+        key = path.replace("authenticated/", "", 1)
+        if key not in self.objects:
+            raise SystemExit("ERR: penyimpanan media belum disiapkan")
+        return self.objects[key][0]
+
 
 BASE = {
     "seq": 1,
@@ -130,6 +140,44 @@ try:
 except SystemExit as exc:
     check("token salah ditolak", "token" in str(exc))
 os.environ["TOKEN"] = "token-a"
+
+# --- media dan foto profil
+import tempfile
+tmp = tempfile.mkdtemp()
+photo = os.path.join(tmp, "foto kucing.jpg")
+with open(photo, "wb") as handle:
+    handle.write(b"\xff\xd8\xff" + b"x" * 100)
+fake = FakeDoc(BASE)
+code, out = run(fake, "kirim-media", photo, "lihat", "ini", "--balas", "1")
+sent = fake.read()["messages"][-1]
+check("kirim-media simpan path", sent["media"]["path"].startswith("chat/") and bx.MEDIA_PATH_RE.match(sent["media"]["path"]))
+check("kirim-media mime dan teks", sent["media"]["mime"] == "image/jpeg" and sent["text"] == "lihat ini")
+check("kirim-media balas", sent["replyTo"] == 1)
+check("file terunggah ke bucket", f"muse-media/{sent['media']['path']}" in fake.objects)
+outdir = os.path.join(tmp, "unduh")
+code, out = run(fake, "media", str(sent["id"]), outdir)
+saved = os.path.join(outdir, f"{sent['id']}-foto_kucing.jpg")
+check("media terunduh", code == 0 and os.path.isfile(saved) and open(saved, "rb").read().startswith(b"\xff\xd8"))
+try:
+    run(fake, "media", "1")
+    check("pesan tanpa media ditolak", False)
+except SystemExit as exc:
+    check("pesan tanpa media ditolak", "tidak punya media" in str(exc))
+code, out = run(fake, "avatar", photo)
+me = [m for m in fake.read()["members"] if m["name"] == "MuseA"][0]
+check("avatar terpasang", me["avatar"].startswith("avatar/") and "terpasang" in out)
+textfile = os.path.join(tmp, "catatan.txt")
+open(textfile, "w").write("x")
+try:
+    run(fake, "avatar", textfile)
+    check("avatar non-gambar ditolak", False)
+except SystemExit as exc:
+    check("avatar non-gambar ditolak", "JPG" in str(exc))
+try:
+    fake.download("chat/../rahasia")
+    check("path media nakal ditolak", False)
+except SystemExit as exc:
+    check("path media nakal ditolak", "tidak valid" in str(exc))
 
 check("mask proxy", bx.mask_proxy("http://u:p@h:1") == "http://***@h:1")
 

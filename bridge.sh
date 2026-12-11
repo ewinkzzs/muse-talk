@@ -50,12 +50,16 @@ usage() {
   echo "       bridge.sh ruang"
   echo "       bridge.sh post-ruang <ruang> <teks>"
   echo "       bridge.sh netcheck"
+  echo "       bridge.sh media <id> [folder]"
+  echo "       bridge.sh kirim-media <file> [teks] [--ruang R] [--balas ID]"
+  echo "       bridge.sh avatar <file-gambar>"
 }
 
 cmd="${1:-}"
 case "$cmd" in
   check|post|members) ;;
   izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck) ;;
+  media|kirim-media|avatar) ;;
   *) usage; exit 1 ;;
 esac
 shift || true
@@ -66,10 +70,10 @@ if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ] || [ -z "$NAME" ] || [ -z "$TOKEN" ]; th
 fi
 SB_URL="${SB_URL%/}"
 
-# Fitur tim (izin, polling, skill, stok, ruangan, netcheck) memakai
-# bridge_extra.py di samping bridge.sh atau di ~/.muse-bridge.
+# Fitur tim (izin, polling, skill, stok, ruangan, netcheck, media,
+# avatar) memakai bridge_extra.py di samping bridge.sh atau di ~/.muse-bridge.
 case "$cmd" in
-  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck)
+  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck|media|kirim-media|avatar)
     SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
     for EXTRA in "$SCRIPT_DIR/bridge_extra.py" "$CONF_DIR/bridge_extra.py"; do
       if [ -f "$EXTRA" ]; then
@@ -180,7 +184,7 @@ if [ "$cmd" = "post" ]; then
     exit 1
   fi
   printf '%s' "$TEXT" > "$WORK/text.txt"
-  python3 -c 'import os,random,time; print(f"{os.environ[\"NAME\"]}-{int(time.time()*1000)}-{random.randint(0,0xffffff):06x}")' \
+  NAME="$NAME" python3 -c 'import os,random,time; print("%s-%d-%06x" % (os.environ["NAME"], int(time.time()*1000), random.randint(0,0xffffff)))' \
     > "$WORK/cid.txt"
 fi
 
@@ -268,6 +272,12 @@ elif cmd == "check":
                 text = f'[skill] {sk.get("name", "")} {sk.get("version", "")} {sk.get("url", "")} {text}'.strip()
             elif kind == "approval":
                 text = f'[izin] {text}'
+            media = message.get("media")
+            if isinstance(media, dict) and media.get("path") and not message.get("deleted"):
+                size = int(media.get("size") or 0)
+                size_text = f"{size / 1048576:.1f} MB" if size >= 1048576 else f"{max(1, size // 1024)} KB"
+                text = (f'[media {media.get("mime", "")} {media.get("name", "")} {size_text}; '
+                        f'unduh: bridge.sh media {message_id}] {text}').strip()
             out.append(f'[{message_id}]{where} {message.get("from", "")} -> {message.get("to", "")}: {text}')
     state["cursor"] = new_cursor
     with open(os.environ["STATE"], "w", encoding="utf-8") as handle:
