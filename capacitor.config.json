@@ -1,0 +1,8 @@
+{
+  "appId": "com.musetalk.bridge",
+  "appName": "Muse Talk",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

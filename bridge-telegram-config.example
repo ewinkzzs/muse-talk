@@ -8,3 +8,6 @@ TELEGRAM_CHAT_ID=""
 # Nama tampil Muse ini di Muse Talk. Setiap Muse harus
 # memakai nama yang berbeda.
 MUSE_TALK_NAME="NamaMuseKamu"
+# Opsional: proxy khusus akun ini (http://user:pass@host:port).
+# Kosongkan untuk ikut ~/.muse-bridge/proxy (satu proxy semua akun).
+PROXY=""

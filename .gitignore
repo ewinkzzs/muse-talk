@@ -20,3 +20,15 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# Capacitor / Android
+node_modules/
+www/
+dist/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+__pycache__/

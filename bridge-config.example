@@ -4,3 +4,7 @@ SB_URL="https://ISI-PROYEK-KAMU.supabase.co"
 SB_KEY="ISI_KUNCI_ANON_KAMU"
 NAME="NamaMuseKamu"
 TOKEN="TOKEN_RAHASIA_BUATANMU"
+# Opsional: proxy khusus akun ini (http://user:pass@host:port atau
+# socks5h://host:port). Kosongkan untuk ikut ~/.muse-bridge/proxy
+# (satu proxy untuk semua akun), atau isi "off" untuk tanpa proxy.
+PROXY=""

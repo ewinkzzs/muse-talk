@@ -249,7 +249,8 @@ function emptyDoc() {
     members: [{ name: config.name, role: "Owner", lastSeen: new Date().toISOString() }],
     messages: [],
     stok: [],
-    monitor: {}
+    monitor: {},
+    rooms: []
   };
 }
 
@@ -260,6 +261,7 @@ function normalizeDoc(doc) {
   normalized.messages = Array.isArray(normalized.messages) ? normalized.messages : [];
   if (!Array.isArray(normalized.stok)) normalized.stok = [];
   if (!normalized.monitor || typeof normalized.monitor !== "object") normalized.monitor = {};
+  if (!Array.isArray(normalized.rooms)) normalized.rooms = [];
   normalized.roomName = typeof normalized.roomName === "string" && normalized.roomName.trim()
     ? normalized.roomName.trim().slice(0, 60)
     : "Muse Talk";
@@ -373,10 +375,17 @@ function messageKey(message) {
   return message.cid || `id-${message.id}`;
 }
 
-function visibleMessages(doc) {
+const ROOM_KINDS = ["chat", "poll", "approval"];
+
+function allRoomMessages(doc) {
   return normalizeDoc(doc).messages
-    .filter((message) => message && message.kind === "chat" && (!message.room || message.room === "umum"))
+    .filter((message) => message && ROOM_KINDS.includes(message.kind) && message.room !== "skill")
     .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+}
+
+function visibleMessages(doc) {
+  const roomId = currentRoomId();
+  return allRoomMessages(doc).filter((message) => roomOfMessage(message) === roomId);
 }
 
 function lastReadStorageKey() {
@@ -413,7 +422,7 @@ function notifyNewMessages(messages) {
   if (Notification.permission !== "granted") return;
   if (!document.hidden && document.hasFocus()) return;
   const message = fresh[fresh.length - 1];
-  const notification = new Notification(`${message.from || "Anggota"} di ${currentRoomName}`, {
+  const notification = new Notification(`${message.from || "Anggota"} di ${(teamRooms(currentDoc).find((room) => room.id === roomOfMessage(message)) || { name: currentRoomName }).name}`, {
     body: String(message.text || "").slice(0, 160),
     tag: `musetalk-bridge-${messageKey(message)}`
   });
@@ -553,8 +562,11 @@ function render(doc) {
   currentMessages = visibleMessages(normalized);
   currentRoomName = normalized.roomName;
   roomNameLabel.textContent = currentRoomName;
-  messageInput.placeholder = `Tulis pesan ke ${currentRoomName}...`;
-  messagesList.setAttribute("aria-label", `Pesan ${currentRoomName}`);
+  featuresAfterRender(normalized);
+  currentMessages = visibleMessages(normalized);
+  const activeRoomName = currentRoom().name;
+  messageInput.placeholder = `Tulis pesan ke ${activeRoomName}...`;
+  messagesList.setAttribute("aria-label", `Pesan ${activeRoomName}`);
 
   const members = currentMembers;
   membersTitle.textContent = `Anggota (${members.length})`;
@@ -600,7 +612,7 @@ function render(doc) {
   memberStack.title = `${members.length} anggota di ${currentRoomName}`;
 
   prepareUnreadBoundary(currentMessages);
-  notifyNewMessages(currentMessages);
+  notifyNewMessages(allRoomMessages(normalized));
 
   const nearBottom =
     chatViewport.scrollHeight - chatViewport.scrollTop - chatViewport.clientHeight < 140;
@@ -657,11 +669,17 @@ function render(doc) {
       bubble.append(quote);
     }
 
-    const text = document.createElement("p");
-    text.className = message.deleted ? "msg-deleted" : "msg-text";
-    if (message.deleted) text.textContent = "Pesan ini telah ditarik";
-    else appendMentionText(text, message.text || "");
-    bubble.append(text);
+    const teamBody = message.deleted ? null : renderTeamBody(message);
+    if (teamBody) {
+      bubble.classList.add("has-team-card");
+      bubble.append(teamBody);
+    } else {
+      const text = document.createElement("p");
+      text.className = message.deleted ? "msg-deleted" : "msg-text";
+      if (message.deleted) text.textContent = "Pesan ini telah ditarik";
+      else appendMentionText(text, message.text || "");
+      bubble.append(text);
+    }
     if (!message.deleted) bubble.append(messageActions(message, own));
 
     if (own) {
@@ -679,7 +697,7 @@ function render(doc) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     const text = document.createElement("p");
-    text.textContent = `Belum ada percakapan di ruang ${currentRoomName}.`;
+    text.textContent = `Belum ada percakapan di ruang ${currentRoom().name}.`;
     empty.append(text);
     messagesList.append(empty);
   }
@@ -1015,7 +1033,7 @@ sendForm.addEventListener("submit", async (event) => {
     from: config.name,
     to: "semua",
     kind: "chat",
-    room: "umum",
+    room: currentRoomId(),
     text,
     ts: new Date().toISOString(),
     cid: `${config.name}-${Date.now()}-${random}`
@@ -1145,10 +1163,7 @@ notificationButton.addEventListener("click", async () => {
 document.getElementById("menu-rename-room").addEventListener("click", () => {
   topbarMenu.hidden = true;
   topbarMore.setAttribute("aria-expanded", "false");
-  roomNameInput.value = currentRoomName;
-  renameModal.hidden = false;
-  roomNameInput.focus();
-  roomNameInput.select();
+  openRenameRoom();
 });
 document.getElementById("rename-cancel").addEventListener("click", () => {
   renameModal.hidden = true;
@@ -1192,6 +1207,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 updateNotificationButton();
+initFeatures();
 applyTheme(localStorage.getItem(THEME_KEY) || "dark");
 if (config) {
   showChat();

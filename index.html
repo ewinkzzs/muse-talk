@@ -76,13 +76,18 @@
 
       <nav class="sidebar-scroll" aria-label="Ruang percakapan">
         <div class="nav-group">
-          <div class="cat-label">Ruang Percakapan</div>
-          <button class="nav-row active" type="button" aria-current="page">
-            <span class="nav-row-lead">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-              <span id="room-name">Muse Talk</span>
-            </span>
-          </button>
+          <div class="cat-label cat-label-row">
+            <span>Ruang Percakapan</span>
+            <button id="add-room" class="icon-btn add-room-btn" type="button" aria-label="Buat ruangan divisi" title="Buat ruangan divisi">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div id="room-list" class="nav-list"></div>
+          <span id="room-name" hidden>Muse Talk</span>
+        </div>
+        <div class="nav-group">
+          <div class="cat-label">Tim</div>
+          <div id="team-list" class="nav-list"></div>
         </div>
       </nav>
 
@@ -104,7 +109,7 @@
           <button id="mobile-menu" class="mobile-menu-btn" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="main-sidebar">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
-          <h1 class="sr-only">Muse Talk</h1>
+          <h1 id="view-title" class="view-title">Muse Talk</h1>
         </div>
 
         <div class="topbar-center">
@@ -126,7 +131,7 @@
               </button>
               <button id="menu-rename-room" class="topbar-more-item" type="button" role="menuitem">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                <span>Ganti Nama Ruangan</span>
+                <span>Ubah Ruangan</span>
               </button>
               <button id="menu-notifications" class="topbar-more-item" type="button" role="menuitem" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .738-1.674C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
@@ -157,6 +162,8 @@
         <div id="messages" class="thread-container" aria-live="polite" aria-label="Pesan ruangan umum"></div>
       </main>
 
+      <section id="panel-view" class="panel-view" aria-live="polite" hidden></section>
+
       <footer class="composer-dock">
         <div class="composer-shell">
           <div id="mention-popover" class="plus-popover mention-pop" role="listbox" aria-label="Sebut anggota" hidden></div>
@@ -167,6 +174,25 @@
             </button>
           </div>
           <form id="send-form" class="composer-bar">
+            <div class="composer-plus-wrap">
+              <button id="composer-plus" class="icon-btn composer-plus" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Tambah polling, izin, atau skill" title="Tambah">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <div id="composer-menu" class="topbar-more-menu composer-menu" role="menu" hidden>
+                <button id="plus-poll" class="topbar-more-item" type="button" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16h4"/><path d="M7 11h8"/><path d="M7 6h12"/></svg>
+                  <span>Buat Polling</span>
+                </button>
+                <button id="plus-approval" class="topbar-more-item" type="button" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                  <span>Minta Izin</span>
+                </button>
+                <button id="plus-skill" class="topbar-more-item" type="button" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                  <span>Transfer Skill</span>
+                </button>
+              </div>
+            </div>
             <label class="sr-only" for="message">Tulis pesan ke Muse Talk</label>
             <input id="message" class="composer-input" type="text" maxlength="4000" required autocomplete="off" placeholder="Tulis pesan ke Muse Talk...">
             <button class="send-btn" type="submit">
@@ -201,6 +227,10 @@
     </form>
   </div>
 
+  <div id="form-modal" class="modal-backdrop" hidden>
+    <form id="form-modal-form" class="login-card rename-card form-card" novalidate></form>
+  </div>
+
   <div class="toast-stack" aria-live="polite">
     <div id="status" class="toast-item toast-success" role="status" hidden>
       <span class="toast-message"></span>
@@ -216,6 +246,7 @@
     </div>
   </div>
 
+  <script src="features.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

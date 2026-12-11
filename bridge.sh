@@ -15,9 +15,24 @@ SB_URL="${SB_URL:-}"
 SB_KEY="${SB_KEY:-}"
 NAME="${BRIDGE_NAME:-}"
 TOKEN="${BRIDGE_TOKEN:-}"
+PROXY="${BRIDGE_PROXY:-}"
+# Proxy manual: file global ~/.muse-bridge/proxy berisi PROXY="..."
+# dipakai semua akun; PROXY di config akun menimpanya (proxy per akun).
+PROXY_FILE="${BRIDGE_PROXY_FILE:-$CONF_DIR/proxy}"
+ENV_PROXY="$PROXY"
 if [ -f "$CONF" ]; then
   # shellcheck disable=SC1090
   source "$CONF"
+fi
+[ -n "$ENV_PROXY" ] && PROXY="$ENV_PROXY"
+if [ -z "${PROXY:-}" ] && [ -f "$PROXY_FILE" ]; then
+  # shellcheck disable=SC1090
+  source "$PROXY_FILE"
+fi
+if [ -n "${PROXY:-}" ] && [ "$PROXY" != "off" ]; then
+  # curl dan urllib Python sama-sama membaca variabel ini.
+  export HTTPS_PROXY="$PROXY" HTTP_PROXY="$PROXY" https_proxy="$PROXY" http_proxy="$PROXY"
+  case "$PROXY" in socks*) export ALL_PROXY="$PROXY" all_proxy="$PROXY" ;; esac
 fi
 [ -f "$STATE" ] || echo '{"cursor":0}' > "$STATE"
 
@@ -25,11 +40,22 @@ usage() {
   echo "pakai: bridge.sh check"
   echo "       bridge.sh post semua <teks>"
   echo "       bridge.sh members"
+  echo "       bridge.sh izin <kategori> \"aksi\" [\"detail\"] [--ruang R]"
+  echo "       bridge.sh izin-cek <cid> [--tunggu DETIK]"
+  echo "       bridge.sh poll \"Pertanyaan\" \"Opsi 1\" \"Opsi 2\" [--multi]"
+  echo "       bridge.sh vote <cid> <nomor>"
+  echo "       bridge.sh skill \"Nama\" \"versi\" <url> [\"catatan\"]"
+  echo "       bridge.sh skills"
+  echo "       bridge.sh stok list|tambah|status|buang"
+  echo "       bridge.sh ruang"
+  echo "       bridge.sh post-ruang <ruang> <teks>"
+  echo "       bridge.sh netcheck"
 }
 
 cmd="${1:-}"
 case "$cmd" in
   check|post|members) ;;
+  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck) ;;
   *) usage; exit 1 ;;
 esac
 shift || true
@@ -39,6 +65,22 @@ if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ] || [ -z "$NAME" ] || [ -z "$TOKEN" ]; th
   exit 1
 fi
 SB_URL="${SB_URL%/}"
+
+# Fitur tim (izin, polling, skill, stok, ruangan, netcheck) memakai
+# bridge_extra.py di samping bridge.sh atau di ~/.muse-bridge.
+case "$cmd" in
+  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck)
+    SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+    for EXTRA in "$SCRIPT_DIR/bridge_extra.py" "$CONF_DIR/bridge_extra.py"; do
+      if [ -f "$EXTRA" ]; then
+        SB_URL="$SB_URL" SB_KEY="$SB_KEY" NAME="$NAME" TOKEN="$TOKEN" \
+          exec python3 "$EXTRA" "$cmd" "$@"
+      fi
+    done
+    echo "ERR: bridge_extra.py tidak ditemukan di samping bridge.sh" >&2
+    exit 1
+    ;;
+esac
 
 # Mode hemat (Stage 2): bila stage2_bridge.py ada di samping bridge.sh
 # atau di ~/.muse-bridge, coba jalur tabel mt_* dulu. Exit 42 berarti
@@ -208,16 +250,25 @@ elif cmd == "check":
     for message in doc["messages"]:
         message_id = int(message.get("id", 0))
         room = message.get("room", "umum")
+        kind = message.get("kind")
         if (
             message_id > cursor
-            and message.get("kind") == "chat"
-            and room == "umum"
+            and kind in ("chat", "poll", "skill", "approval")
             and message.get("to") in (name, "semua")
             and message.get("from") != name
         ):
             new_cursor = max(new_cursor, message_id)
             text = "[pesan ditarik]" if message.get("deleted") else message.get("text", "")
-            out.append(f'[{message_id}] {message.get("from", "")} -> {message.get("to", "")}: {text}')
+            where = "" if room == "umum" else f" [ruang {room}]"
+            if kind == "poll" and isinstance(message.get("poll"), dict):
+                opts = " | ".join(f'{i + 1}. {o.get("text", "")}' for i, o in enumerate(message["poll"].get("options") or []))
+                text = f'[polling {message.get("cid", "")}] {text} :: {opts}'
+            elif kind == "skill" and isinstance(message.get("skill"), dict):
+                sk = message["skill"]
+                text = f'[skill] {sk.get("name", "")} {sk.get("version", "")} {sk.get("url", "")} {text}'.strip()
+            elif kind == "approval":
+                text = f'[izin] {text}'
+            out.append(f'[{message_id}]{where} {message.get("from", "")} -> {message.get("to", "")}: {text}')
     state["cursor"] = new_cursor
     with open(os.environ["STATE"], "w", encoding="utf-8") as handle:
         json.dump(state, handle)

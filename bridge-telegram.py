@@ -77,7 +77,26 @@ from pathlib import Path
 MAILBOX_HEADER = "MUSE-TALK-MAILBOX v1"
 DATA_TOPIC = "Muse Talk Data"
 STATE_PATH = Path.home() / ".muse-bridge-telegram" / "state.json"
-CONFIG_PATH = Path.home() / ".muse-bridge-telegram" / "config"
+CONFIG_PATH = Path(os.environ.get("MUSE_TALK_CONFIG") or (
+    Path.home() / ".muse-bridge-telegram" / "config"))
+# Proxy global untuk semua akun (PROXY="..."); PROXY di config akun
+# menimpanya, sehingga tiap akun bisa punya proxy sendiri.
+GLOBAL_PROXY_PATH = Path.home() / ".muse-bridge" / "proxy"
+
+
+def _read_kv(path):
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return {}
+    out = {}
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        out[key.strip()] = value.strip().strip('"').strip("'")
+    return out
 
 
 def _load_config_file():
@@ -86,21 +105,19 @@ def _load_config_file():
     Format: KEY="value" per line, # comments allowed.
     Environment always wins. Values are never printed.
     """
-    try:
-        lines = CONFIG_PATH.read_text().splitlines()
-    except OSError:
-        return
-    for line in lines:
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
+    values = _read_kv(CONFIG_PATH)
+    for key, value in values.items():
         if key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID",
                    "TELEGRAM_TOPIC_ID", "MUSE_TALK_NAME") \
                 and value and not os.environ.get(key):
             os.environ[key] = value
+    proxy = os.environ.get("BRIDGE_PROXY") or values.get("PROXY") \
+        or _read_kv(GLOBAL_PROXY_PATH).get("PROXY", "")
+    if proxy and proxy != "off":
+        # urllib membaca proxy dari variabel ini (http/https proxy).
+        for key in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy",
+                    "http_proxy"):
+            os.environ[key] = proxy
 
 
 _load_config_file()

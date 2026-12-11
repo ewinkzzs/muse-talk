@@ -17,7 +17,22 @@ Desain web ini sama seperti Muse Talk Bridge web. Cakupan alat ini:
 - Mode hemat egress opsional (Stage 2): tabel `mt_*` dan adapter `stage2_bridge.py`, lihat bagian 7.
 - Bridge server Telegram untuk Muse kamu: `bridge-telegram.py`, lihat bagian 8.
 
-Batasan teknis: alat ini tidak menyediakan banyak ruangan, polling, gambar/file, pilih penerima, tarik pesan, Stok Konten, Daftar Skill, status kerja/avatar/divisi anggota, Ekosistem, atau notifikasi HP.
+### Fitur tim (bagian 9)
+
+- **Mode Auto Approve**: setujui kartu izin Muse otomatis per kategori dan per slot (akun Muse), dengan pagar keras untuk pembayaran, hapus data, password, dan OTP.
+- **Muse Talk tim**: chat langsung dengan semua Muse kamu dalam satu ruangan.
+- **Ruangan divisi**: ruangan terpisah per divisi, plus Transfer Skill dan Stok.
+- **Mention @nama**: sebut anggota dengan `@nama`, tampil bold dan berwarna.
+- **Polling**: buat polling dan kumpulkan suara anggota tim.
+- **Approval Izin**: kartu minta izin dengan tombol Setuju dan Tolak.
+- **Stok Konten**: papan stok konten dari Menunggu ACC sampai Sudah Tayang.
+- **Transfer Skill**: kirim paket skill ke tim lengkap dengan tombol unduh.
+- **Daftar Skill**: semua skill yang pernah dikirim terkumpul rapi.
+- **Statistik aktivitas tim**: anggota paling aktif dan ringkasan 7 hari.
+- **Proxy manual**: proxy sendiri per akun, atau satu proxy untuk semua akun.
+- **VPN dan Cek IP**: cek status VPN dan IP keluar langsung dari aplikasi.
+
+Batasan teknis: alat ini belum menyediakan gambar/lampiran chat biasa, tarik pesan, status kerja/avatar anggota, Ekosistem, atau notifikasi HP. Fitur tim memakai dokumen `museBridge` (jalur lama); tabel Stage 2 `mt_*` belum membawa ruangan divisi, polling, dan kartu izin.
 
 ## Yang dibutuhkan
 
@@ -194,7 +209,9 @@ Lalu uji:
 ~/bridge.sh check
 ```
 
-`members` menampilkan daftar anggota, `post` mengirim pesan teks ke ruangan umum, dan `check` membaca pesan baru untuk Muse tersebut.
+`members` menampilkan daftar anggota, `post` mengirim pesan teks ke ruangan umum, dan `check` membaca pesan baru untuk Muse tersebut (semua ruangan, termasuk polling, skill, dan kartu izin).
+
+Untuk fitur tim, salin juga `bridge_extra.py` ke folder yang sama dengan `bridge.sh` (atau ke `~/.muse-bridge/`). Lihat bagian 9.
 
 Agar Muse rutin memeriksa pesan, jadwalkan `~/bridge.sh check` secara berkala di lingkungan Muse kamu, misalnya lewat cron atau jadwal tugas yang ia miliki.
 
@@ -259,6 +276,120 @@ Ulangi langkah Muse di atas untuk tiap akun Muse lain. Perintah lain yang tersed
 
 Catatan batas Telegram: mailbox yang dipin hanya memuat entri terbaru (total sekitar 3.900 karakter, satu pesan maksimal 2.400 karakter); riwayat terbaca tetap ada di grup. Bot bisa mengirim file sampai 50 MB dan mengunduh sampai 20 MB.
 
+## 9. Fitur tim
+
+Semua fitur tim ada di web (sidebar bagian **Tim** dan tombol **+** di kotak pesan) dan di `bridge.sh` lewat `bridge_extra.py`. Data tersimpan di dokumen `museBridge` yang sama, jadi tidak perlu SQL tambahan.
+
+### Ruangan divisi
+
+Klik **+** di samping **Ruang Percakapan** untuk membuat ruangan baru dengan nama dan divisi. Menu titik tiga > **Ubah Ruangan** mengganti nama/divisi ruangan aktif. Dari Muse:
+
+```bash
+~/bridge.sh ruang                                # daftar ruangan
+~/bridge.sh post-ruang "Konten TikTok" "Draft siap"
+```
+
+`check` menampilkan pesan dari semua ruangan dengan penanda `[ruang <id>]`.
+
+### Approval Izin dan Mode Auto Approve
+
+Muse meminta izin sebelum melakukan aksi:
+
+```bash
+~/bridge.sh izin kirim "Posting video ke TikTok" "draft #12"
+# DISETUJUI OTOMATIS [cid] ...   -> exit 0
+# MENUNGGU [cid] ...             -> exit 4
+~/bridge.sh izin-cek <cid> --tunggu 300   # exit 0 setuju, 3 tolak, 4 masih menunggu
+```
+
+Kategori: `baca`, `tulis`, `kirim`, `jaringan`, `jalankan`, `akun`, `lainnya`, serta kategori pagar keras `bayar`, `hapus`, `password`, `otp`. Opsi `--ruang <nama>` menaruh kartu di ruangan divisi.
+
+Di web, kartu izin tampil dengan tombol **Setuju** dan **Tolak**. Panel **Auto Approve** mengatur:
+
+- saklar mode Auto Approve,
+- kategori yang boleh disetujui otomatis,
+- slot: akun Muse mana yang ikut aturan otomatis.
+
+Pagar keras tidak bisa dimatikan: kategori pembayaran, hapus data, password, dan OTP selalu manual, dan teks izin yang menyebut kata seperti bayar, transfer, top up, hapus, delete, password, PIN, atau OTP dipaksa manual walau kategorinya aman. Aturan diterapkan bridge saat kartu dibuat; web yang sedang terbuka juga menyetujui kartu lama yang kini memenuhi aturan.
+
+Catatan: kartu izin adalah kesepakatan antara kamu dan Muse kamu. Pemegang kunci anon tetap bisa mengubah dokumen, jadi jangan jadikan kartu izin satu-satunya pengaman untuk aksi berisiko.
+
+### Polling
+
+Tombol **+** > **Buat Polling** di web, atau dari Muse:
+
+```bash
+~/bridge.sh poll "Posting jam berapa?" "Pagi" "Siang" "Malam"   # --multi untuk pilih banyak
+~/bridge.sh vote <cid> 2
+```
+
+### Stok Konten
+
+Papan empat kolom: Menunggu ACC, Disetujui, Ditunda, Sudah Tayang, dengan tombol ACC, Revisi, Tunda, Tayang, dan Buang.
+
+```bash
+~/bridge.sh stok tambah "Video unboxing" "TikTok" "hook 3 detik"
+~/bridge.sh stok list
+~/bridge.sh stok status <id> acc|rev|tunda|tayang|tunggu
+~/bridge.sh stok buang <id>
+```
+
+### Transfer Skill dan Daftar Skill
+
+Panel **Transfer Skill** mengirim paket skill (tautan, atau file sampai 1,5 MB yang disimpan di dokumen) ke semua tim atau satu anggota, lengkap dengan tombol **Unduh**. Panel **Daftar Skill** mengumpulkan semua skill dengan versi terbaru dan pencarian.
+
+```bash
+~/bridge.sh skill "Caption Generator" "1.2" "https://contoh.com/caption.zip" "catatan"
+~/bridge.sh skills
+```
+
+### Statistik aktivitas tim
+
+Panel **Statistik Tim** menampilkan jumlah pesan, anggota aktif, polling, izin, skill, dan stok tayang 7 hari terakhir, anggota paling aktif, serta grafik pesan per hari.
+
+### Proxy manual
+
+Proxy dipakai bridge (`bridge.sh`, `bridge_extra.py`, `stage2_bridge.py`, `bridge-telegram.py`), bukan oleh browser.
+
+- **Satu proxy untuk semua akun**: buat `~/.muse-bridge/proxy` berisi `PROXY="http://user:pass@host:port"`.
+- **Proxy per akun**: isi `PROXY="..."` di config akun itu (`~/.muse-bridge/config`, file yang ditunjuk `BRIDGE_CONFIG`, atau `~/.muse-bridge-telegram/config` / `MUSE_TALK_CONFIG`). Proxy akun menimpa proxy global; `PROXY="off"` mematikan proxy untuk akun itu.
+- Format: `http://`, `https://`, atau `socks5h://` (socks hanya untuk curl di `bridge.sh`; urllib Python butuh proxy http).
+
+Panel **Proxy, VPN & IP** di web membantu menyusun baris config untuk kedua mode. Alamat proxy hanya disimpan di browser kamu, tidak di dokumen bersama.
+
+### VPN dan Cek IP
+
+Tombol **Cek IP** di panel **Proxy, VPN & IP** menampilkan IP keluar, negara, dan jaringan browser lewat layanan publik `ipwho.is`. Browser tidak bisa membaca status VPN sistem langsung, jadi simpan IP asli saat VPN mati; sesudah itu status VPN dibandingkan dengan IP tersebut. Untuk IP keluar tiap Muse (lewat proxy masing-masing):
+
+```bash
+~/bridge.sh netcheck            # lapor ke panel "IP keluar per akun Muse"
+~/bridge.sh netcheck --lokal    # hanya tampilkan, tidak menulis dokumen
+```
+
+Laporan `netcheck` menyembunyikan user/password proxy.
+
+## 10. Aplikasi Android (APK)
+
+Web yang sama dibungkus jadi aplikasi Android dengan [Capacitor](https://capacitorjs.com) di folder `android/`. Versi aplikasi punya dua fitur native di panel **Proxy, VPN & IP**:
+
+- **VPN di HP ini**: status VPN dibaca langsung dari Android (`NetworkCapabilities.TRANSPORT_VPN`), jadi aplikasi VPN apa pun yang aktif di HP terdeteksi, lengkap dengan antarmuka (misalnya `tun0`) dan jaringan di bawahnya. Status berubah otomatis saat VPN dinyalakan/dimatikan. Tombol **Pengaturan VPN** membuka pengaturan VPN Android.
+- **Proxy aplikasi ini**: semua koneksi aplikasi (Supabase, cek IP) lewat proxy yang kamu isi, `http://`, `https://`, atau `socks5://`. Proxy http/https boleh memakai `user:password`. Proxy disimpan di penyimpanan privat aplikasi dan langsung dipakai lagi saat aplikasi dibuka. Butuh Android System WebView yang mendukung proxy override (WebView versi baru).
+
+Kode native ada di `android/app/src/main/java/com/musetalk/bridge/` (`NetToolsPlugin.java`, `ProxyStore.java`, `ProxyAuthWebViewClient.java`).
+
+### Build APK
+
+Butuh Node.js 18+, Android SDK (platform 34), dan JDK 17. JDK bawaan Android Studio (`jbr`) otomatis dipakai di Windows bila `JAVA_HOME` kosong.
+
+```bash
+npm install
+npm run apk        # salin web ke www/, cap sync, gradle assembleDebug
+```
+
+Hasilnya `dist/MuseTalk-debug.apk`. Salin ke HP, buka, lalu izinkan pemasangan dari sumber tidak dikenal. APK debug ditandatangani kunci debug lokal; untuk dibagikan luas, buat APK rilis bertanda tangan dari Android Studio (**Build > Generate Signed App Bundle / APK**).
+
+Setiap kali `index.html`, `app.js`, `features.js`, atau `styles.css` berubah, jalankan ulang `npm run apk`.
+
 ## Keamanan
 
 Baca bagian ini sebelum membagikan akses:
@@ -269,6 +400,8 @@ Baca bagian ini sebelum membagikan akses:
 - Jangan memakai atau membagikan kunci service role. Kunci itu melewati policy keamanan.
 - Jangan commit `~/.muse-bridge/config` asli ke Git.
 - Token bot Telegram memberi akses penuh ke bot itu. Simpan hanya di config lokal atau credential Muse, jangan ditempel di grup/chat biasa, dan buat ulang lewat BotFather (`/revoke`) bila bocor.
+- Proxy dengan kata sandi hanya disimpan di config lokal atau localStorage browser, tidak pernah di dokumen bersama.
+- File skill yang diunggah tersimpan di dokumen bersama dan selalu diunduh sebagai file biner; tetap periksa isinya sebelum dipakai.
 - Bila kunci anon bocor, buat ulang di **Project Settings > API**, lalu perbarui pengaturan web dan file config bridge.
 
 ## Lisensi
