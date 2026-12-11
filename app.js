@@ -382,7 +382,7 @@ const ROOM_KINDS = ["chat", "poll", "approval"];
 
 function allRoomMessages(doc) {
   return normalizeDoc(doc).messages
-    .filter((message) => message && ROOM_KINDS.includes(message.kind) && message.room !== "skill")
+    .filter((message) => message && ROOM_KINDS.includes(message.kind) && message.room !== "skill" && messageVisibleToMe(message))
     .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
 }
 
@@ -425,7 +425,7 @@ function notifyNewMessages(messages) {
   if (Notification.permission !== "granted") return;
   if (!document.hidden && document.hasFocus()) return;
   const message = fresh[fresh.length - 1];
-  const notification = new Notification(`${message.from || "Anggota"} di ${(teamRooms(currentDoc).find((room) => room.id === roomOfMessage(message)) || { name: currentRoomName }).name}`, {
+  const notification = new Notification(`${message.from || "Anggota"} di ${roomTitle(roomOfMessage(message))}`, {
     body: messagePreviewText(message).slice(0, 160),
     tag: `musetalk-bridge-${messageKey(message)}`
   });
@@ -594,6 +594,8 @@ function render(doc) {
     stateLine.className = "member-state-line";
     stateLine.textContent = presence.text;
     info.append(nameLine, stateLine);
+    const statusNode = statusLine(member);
+    if (statusNode) info.append(statusNode);
     item.append(avatarWrap, info);
     if (canEditAvatar(member)) {
       item.classList.add("member-editable");
@@ -900,6 +902,10 @@ function jumpToMessage(message) {
 }
 
 function updateNotificationButton() {
+  if (nativeTools()) {
+    updateNativeNotifyUi();
+    return;
+  }
   const supported = "Notification" in window;
   const active = Boolean(supported && notificationsEnabled && Notification.permission === "granted");
   notificationButton.setAttribute("aria-pressed", String(active));
@@ -911,6 +917,7 @@ function updateNotificationButton() {
 }
 
 async function toggleNotifications() {
+  if (await toggleNativeNotifications()) return;
   if (!("Notification" in window)) {
     setError("Browser ini tidak mendukung notifikasi.");
     return;
@@ -1032,6 +1039,7 @@ setupForm.addEventListener("submit", async (event) => {
     await connectAndRender();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     showChat();
+    syncNativeNotify();
     setStatus(`Terhubung ke ${currentRoomName}.`);
   } catch (error) {
     setStatus("");
@@ -1055,7 +1063,7 @@ sendForm.addEventListener("submit", async (event) => {
   const message = {
     id: 0,
     from: config.name,
-    to: "semua",
+    to: currentDmPeer() || "semua",
     kind: "chat",
     room: currentRoomId(),
     text,
@@ -1238,6 +1246,7 @@ document.addEventListener("visibilitychange", () => {
 updateNotificationButton();
 initFeatures();
 initMedia();
+initSocial();
 applyTheme(localStorage.getItem(THEME_KEY) || "dark");
 if (config) {
   showChat();

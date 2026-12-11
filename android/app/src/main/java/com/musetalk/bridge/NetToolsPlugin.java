@@ -1,5 +1,6 @@
 package com.musetalk.bridge;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
@@ -12,15 +13,21 @@ import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 /**
  * Status VPN langsung dari sistem Android dan proxy aplikasi (WebView).
  * VPN dibaca dari NetworkCapabilities.TRANSPORT_VPN, jadi aplikasi VPN apa
  * pun yang aktif di HP (WireGuard, OpenVPN, dsb.) terdeteksi.
  */
-@CapacitorPlugin(name = "NetTools")
+@CapacitorPlugin(
+    name = "NetTools",
+    permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) }
+)
 public class NetToolsPlugin extends Plugin {
     private ConnectivityManager connectivity;
     private ConnectivityManager.NetworkCallback callback;
@@ -169,6 +176,49 @@ public class NetToolsPlugin extends Plugin {
             call.resolve(out);
             emit();
         });
+    }
+
+    /** Notifikasi HP: cek berkala tiap ±15 menit, plus mode realtime opsional. */
+    @PluginMethod
+    public void setNotify(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        if (enabled && Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "notifyPermissionResult");
+            return;
+        }
+        applyNotify(call, enabled);
+    }
+
+    @PermissionCallback
+    private void notifyPermissionResult(PluginCall call) {
+        boolean granted = getPermissionState("notifications") == PermissionState.GRANTED;
+        applyNotify(call, granted);
+    }
+
+    private void applyNotify(PluginCall call, boolean enabled) {
+        Context context = getContext();
+        boolean realtime = enabled && Boolean.TRUE.equals(call.getBoolean("realtime", false));
+        NotifyStore.save(context, enabled, realtime,
+            call.getString("url", ""), call.getString("key", ""), call.getString("name", ""));
+        NotifyChecker.ensureChannels(context);
+        if (enabled) NotifyWorker.schedule(context);
+        else NotifyWorker.cancel(context);
+        if (realtime) RealtimeService.start(context);
+        else RealtimeService.stop(context);
+        JSObject out = new JSObject();
+        out.put("enabled", enabled);
+        out.put("realtime", realtime);
+        boolean asked = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        out.put("permission", asked && !enabled ? "denied" : "granted");
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void getNotify(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("enabled", NotifyStore.enabled(getContext()));
+        out.put("realtime", NotifyStore.realtime(getContext()));
+        call.resolve(out);
     }
 
     @PluginMethod

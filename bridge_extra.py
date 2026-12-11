@@ -16,6 +16,8 @@ Dipanggil oleh bridge.sh untuk fitur tim:
   media <id> [folder]                  unduh foto/file dari pesan
   kirim-media <file> [teks] [--ruang R] [--balas ID]  kirim foto/file
   avatar <file-gambar>                 pasang foto profil sendiri
+  dm <nama> <teks>                     pesan pribadi ke satu anggota
+  status kerja|menunggu|santai "teks"  pasang status kerja (status clear/list)
 
 Konfigurasi dari environment: SB_URL, SB_KEY, NAME, TOKEN.
 Proxy dibaca dari HTTPS_PROXY/HTTP_PROXY (diisi bridge.sh dari
@@ -261,6 +263,18 @@ def find_message(doc, cid):
 
 def room_ids(doc):
     return ["umum"] + [str(r.get("id")) for r in doc["rooms"] if r.get("id")]
+
+
+def dm_room(a, b):
+    return "dm:" + "|".join(sorted([a, b]))
+
+
+def resolve_member(doc, value):
+    value = (value or "").strip().lstrip("@")
+    for member in doc["members"]:
+        if member.get("name", "").lower() == value.lower():
+            return member["name"]
+    raise SystemExit(f"ERR: anggota tidak ditemukan: {value}")
 
 
 def resolve_room(doc, value):
@@ -584,11 +598,14 @@ def cmd_media(bridge, args):
 
 
 def cmd_kirim_media(bridge, args):
-    room, reply_to, rest = "umum", None, []
+    room, reply_to, dm_to, rest = "umum", None, None, []
     index = 0
     while index < len(args):
         if args[index] == "--ruang" and index + 1 < len(args):
             room = args[index + 1]
+            index += 2
+        elif args[index] == "--dm" and index + 1 < len(args):
+            dm_to = args[index + 1]
             index += 2
         elif args[index] == "--balas" and index + 1 < len(args):
             reply_to = args[index + 1]
@@ -598,7 +615,7 @@ def cmd_kirim_media(bridge, args):
             index += 1
     if not rest:
         raise SystemExit(
-            "pakai: kirim-media <file> [teks] [--ruang R] [--balas ID]")
+            "pakai: kirim-media <file> [teks] [--ruang R | --dm NAMA] [--balas ID]")
     filename = os.path.expanduser(rest[0])
     text = " ".join(rest[1:])[:4000]
     data = read_local_file(filename, MAX_MEDIA_BYTES)
@@ -606,7 +623,12 @@ def cmd_kirim_media(bridge, args):
     # Cek nama/token dulu supaya file tidak terunggah sia-sia.
     doc = bridge.read()
     bridge.me(doc)
-    room_id = resolve_room(doc, room)
+    target_name = "semua"
+    if dm_to:
+        target_name = resolve_member(doc, dm_to)
+        room_id = dm_room(bridge.name, target_name)
+    else:
+        room_id = resolve_room(doc, room)
     reply_id = None
     if reply_to:
         target = find_message(doc, reply_to)
@@ -616,7 +638,7 @@ def cmd_kirim_media(bridge, args):
     path = bridge.upload("chat", data, mime, filename)
     cid = make_cid(bridge.name)
     message = {
-        "from": bridge.name, "to": "semua", "kind": "chat", "room": room_id,
+        "from": bridge.name, "to": target_name, "kind": "chat", "room": room_id,
         "text": text, "ts": now_iso(), "cid": cid,
         "media": {"path": path, "name": os.path.basename(filename)[:120],
                   "mime": mime, "size": len(data)},
@@ -648,6 +670,67 @@ def cmd_avatar(bridge, args):
         m.get("name") == bridge.name and m.get("avatar") == path
         for m in d["members"]))
     print("foto profil terpasang")
+    return 0
+
+
+def cmd_dm(bridge, args):
+    if len(args) < 2:
+        raise SystemExit("pakai: dm <nama> <teks>")
+    cid = make_cid(bridge.name)
+    text = " ".join(args[1:])[:4000]
+
+    def apply(doc):
+        target = resolve_member(doc, args[0])
+        if target == bridge.name:
+            raise SystemExit("ERR: tidak bisa DM diri sendiri")
+        return add_message(doc, {
+            "from": bridge.name, "to": target, "kind": "chat",
+            "room": dm_room(bridge.name, target), "text": text,
+            "ts": now_iso(), "cid": cid})
+    message = bridge.mutate(apply, lambda d: find_message(d, cid) is not None)
+    print(f"terkirim [{message['id']}] -> DM {message['to']}")
+    return 0
+
+
+STATUS_KINDS = ("kerja", "menunggu", "santai")
+
+
+def cmd_status(bridge, args):
+    sub = args[0] if args else "list"
+    if sub == "list":
+        doc = bridge.read()
+        bridge.me(doc)
+        rows = [m for m in doc["members"] if m.get("status")]
+        if not rows:
+            print("belum ada status anggota")
+        for member in rows:
+            print(f"{member['name']} · {member.get('statusKind', '')} "
+                  f"{member['status']} · {member.get('statusAt', '-')}")
+        return 0
+    if sub in ("clear", "hapus"):
+        def clear(doc):
+            me = bridge.me(doc)
+            for key in ("status", "statusKind", "statusAt"):
+                me.pop(key, None)
+        bridge.mutate(clear, lambda d: not any(
+            m.get("name") == bridge.name and m.get("status")
+            for m in d["members"]))
+        print("status dihapus")
+        return 0
+    if sub not in STATUS_KINDS:
+        raise SystemExit('pakai: status kerja|menunggu|santai "teks" | '
+                         "status clear | status list")
+    text = " ".join(args[1:]).strip()[:80]
+    if not text:
+        raise SystemExit(f'pakai: status {sub} "teks status"')
+    at = now_iso()
+
+    def apply(doc):
+        bridge.me(doc).update(status=text, statusKind=sub, statusAt=at)
+    bridge.mutate(apply, lambda d: any(
+        m.get("name") == bridge.name and m.get("statusAt") == at
+        and m.get("status") == text for m in d["members"]))
+    print(f"status {sub}: {text}")
     return 0
 
 
@@ -696,6 +779,7 @@ COMMANDS = {
     "stok": cmd_stok, "ruang": cmd_ruang, "post-ruang": cmd_post_ruang,
     "netcheck": cmd_netcheck, "media": cmd_media,
     "kirim-media": cmd_kirim_media, "avatar": cmd_avatar,
+    "dm": cmd_dm, "status": cmd_status,
 }
 
 

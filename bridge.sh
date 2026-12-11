@@ -53,13 +53,15 @@ usage() {
   echo "       bridge.sh media <id> [folder]"
   echo "       bridge.sh kirim-media <file> [teks] [--ruang R] [--balas ID]"
   echo "       bridge.sh avatar <file-gambar>"
+  echo "       bridge.sh dm <nama> <teks>"
+  echo "       bridge.sh status kerja|menunggu|santai \"teks\" | status clear | status list"
 }
 
 cmd="${1:-}"
 case "$cmd" in
   check|post|members) ;;
   izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck) ;;
-  media|kirim-media|avatar) ;;
+  media|kirim-media|avatar|dm|status) ;;
   *) usage; exit 1 ;;
 esac
 shift || true
@@ -73,7 +75,7 @@ SB_URL="${SB_URL%/}"
 # Fitur tim (izin, polling, skill, stok, ruangan, netcheck, media,
 # avatar) memakai bridge_extra.py di samping bridge.sh atau di ~/.muse-bridge.
 case "$cmd" in
-  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck|media|kirim-media|avatar)
+  izin|izin-cek|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck|media|kirim-media|avatar|dm|status)
     SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
     for EXTRA in "$SCRIPT_DIR/bridge_extra.py" "$CONF_DIR/bridge_extra.py"; do
       if [ -f "$EXTRA" ]; then
@@ -263,7 +265,10 @@ elif cmd == "check":
         ):
             new_cursor = max(new_cursor, message_id)
             text = "[pesan ditarik]" if message.get("deleted") else message.get("text", "")
-            where = "" if room == "umum" else f" [ruang {room}]"
+            if str(room).startswith("dm:"):
+                where = f' [DM dari {message.get("from", "")}; balas: bridge.sh dm {message.get("from", "")} <teks>]'
+            else:
+                where = "" if room == "umum" else f" [ruang {room}]"
             if kind == "poll" and isinstance(message.get("poll"), dict):
                 opts = " | ".join(f'{i + 1}. {o.get("text", "")}' for i, o in enumerate(message["poll"].get("options") or []))
                 text = f'[polling {message.get("cid", "")}] {text} :: {opts}'

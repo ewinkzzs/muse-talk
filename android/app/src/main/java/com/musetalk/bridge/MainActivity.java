@@ -13,4 +13,16 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         bridge.setWebViewClient(new ProxyAuthWebViewClient(bridge));
     }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        NotifyStore.foreground = true;
+    }
+
+    @Override
+    public void onPause() {
+        NotifyStore.foreground = false;
+        super.onPause();
+    }
 }

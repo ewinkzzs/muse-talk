@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "www");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const file of ["index.html", "app.js", "features.js", "media.js", "styles.css"]) {
+for (const file of ["index.html", "app.js", "features.js", "media.js", "social.js", "styles.css"]) {
   cpSync(join(root, file), join(out, file));
 }
 console.log("www/ siap");

@@ -179,6 +179,33 @@ try:
 except SystemExit as exc:
     check("path media nakal ditolak", "tidak valid" in str(exc))
 
+# --- DM dan status
+fake = FakeDoc(BASE)
+code, out = run(fake, "dm", "pemilik", "halo", "bos")
+sent = fake.read()["messages"][-1]
+check("dm room dan tujuan", sent["room"] == "dm:MuseA|Pemilik" and sent["to"] == "Pemilik" and sent["text"] == "halo bos")
+code, out = run(fake, "kirim-media", photo, "foto pribadi", "--dm", "Pemilik")
+sent = fake.read()["messages"][-1]
+check("kirim-media --dm", sent["room"] == "dm:MuseA|Pemilik" and sent["to"] == "Pemilik")
+try:
+    run(fake, "dm", "Siapa", "x")
+    check("dm anggota tak dikenal ditolak", False)
+except SystemExit as exc:
+    check("dm anggota tak dikenal ditolak", "tidak ditemukan" in str(exc))
+run(fake, "status", "kerja", "Edit", "video")
+me = [m for m in fake.read()["members"] if m["name"] == "MuseA"][0]
+check("status kerja tersimpan", me["statusKind"] == "kerja" and me["status"] == "Edit video" and me["statusAt"])
+code, out = run(fake, "status", "list")
+check("status list", "MuseA · kerja Edit video" in out)
+run(fake, "status", "clear")
+me = [m for m in fake.read()["members"] if m["name"] == "MuseA"][0]
+check("status clear", "status" not in me)
+try:
+    run(fake, "status", "tidur", "x")
+    check("status jenis salah ditolak", False)
+except SystemExit as exc:
+    check("status jenis salah ditolak", "pakai" in str(exc))
+
 check("mask proxy", bx.mask_proxy("http://u:p@h:1") == "http://***@h:1")
 
 print(f"\n{len(FAILURES)} gagal" if FAILURES else "\nsemua lulus")

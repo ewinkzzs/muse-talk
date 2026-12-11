@@ -86,6 +86,10 @@
           <span id="room-name" hidden>Muse Talk</span>
         </div>
         <div class="nav-group">
+          <div class="cat-label">Pesan Pribadi</div>
+          <div id="dm-list" class="nav-list"></div>
+        </div>
+        <div class="nav-group">
           <div class="cat-label">Tim</div>
           <div id="team-list" class="nav-list"></div>
         </div>
@@ -136,6 +140,10 @@
               <button id="menu-notifications" class="topbar-more-item" type="button" role="menuitem" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .738-1.674C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
                 <span id="notification-label">Aktifkan Notifikasi</span>
+              </button>
+              <button id="menu-realtime" class="topbar-more-item" type="button" role="menuitem" aria-pressed="false" hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <span id="realtime-label">Mode Realtime: OFF</span>
               </button>
               <button id="menu-settings" class="topbar-more-item" type="button" role="menuitem">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
@@ -203,6 +211,9 @@
             <button id="attach-btn" class="icon-btn composer-plus" type="button" aria-label="Lampirkan foto, video, atau file" title="Lampirkan foto, video, atau file">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
             </button>
+            <button id="voice-btn" class="icon-btn composer-plus voice-btn" type="button" aria-pressed="false" aria-label="Rekam pesan suara" title="Rekam pesan suara">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </button>
             <input id="attach-input" class="sr-only" type="file" tabindex="-1" aria-hidden="true" accept="image/*,video/*,audio/*,application/pdf,.txt,.md,.csv,.json,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
             <label class="sr-only" for="message">Tulis pesan ke Muse Talk</label>
             <input id="message" class="composer-input" type="text" maxlength="4000" autocomplete="off" placeholder="Tulis pesan ke Muse Talk...">
@@ -259,6 +270,7 @@
 
   <script src="features.js"></script>
   <script src="media.js"></script>
+  <script src="social.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

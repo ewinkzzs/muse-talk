@@ -32,6 +32,7 @@ function mediaKind(mime) {
 }
 
 function mediaLabel(media) {
+  if (media && media.voice) return "Pesan suara";
   return { image: "Foto", video: "Video", audio: "Audio", file: "File" }[mediaKind(media && media.mime)];
 }
 
@@ -39,7 +40,9 @@ function mediaLabel(media) {
 function messagePreviewText(message) {
   const text = String((message && message.text) || "");
   if (!message || !message.media) return text;
-  const label = `[${mediaLabel(message.media)}${message.media.name ? `: ${message.media.name}` : ""}]`;
+  const label = message.media.voice
+    ? `[Pesan suara ${formatDuration((message.media.duration || 0) * 1000)}]`
+    : `[${mediaLabel(message.media)}${message.media.name ? `: ${message.media.name}` : ""}]`;
   return text ? `${label} ${text}` : label;
 }
 
@@ -246,6 +249,10 @@ async function uploadPendingMedia() {
     media.w = prepared.width;
     media.h = prepared.height;
   }
+  if (pendingMedia.voice) {
+    media.voice = true;
+    media.duration = pendingMedia.voice.duration;
+  }
   pendingMedia.uploaded = media;
   return media;
 }
@@ -283,13 +290,19 @@ function openAvatarForm(member) {
     { name: "file", label: "Foto (JPG/PNG/WebP)", type: "file", accept: "image/jpeg,image/png,image/webp,image/gif", hint: "Foto dipotong persegi dan diperkecil ke 256 px." }
   ];
   if (member.avatar) fields.push({ name: "remove", type: "checkbox", label: "Hapus foto", checkLabel: "Kembali ke inisial nama" });
+  if (own) {
+    fields.push(
+      { name: "statusKind", label: "Status kerja", type: "select", options: [["", "Tanpa status"], ["kerja", "🔨 Kerja"], ["menunggu", "⏳ Menunggu"], ["santai", "☕ Santai"]], value: member.statusKind || "" },
+      { name: "statusText", label: "Keterangan status", maxlength: 80, placeholder: "Sedang review konten", value: member.status || "" }
+    );
+  }
   openFormModal(
-    own ? "Foto Profil Kamu" : `Foto ${member.name}`,
-    own ? "Tampil di daftar anggota dan di setiap pesanmu." : "Foto agen Muse ini tampil untuk semua anggota.",
+    own ? "Profil Kamu" : `Foto ${member.name}`,
+    own ? "Foto dan status tampil untuk semua anggota." : "Foto agen Muse ini tampil untuk semua anggota.",
     fields,
-    "Simpan Foto",
+    "Simpan",
     async (values) => {
-      let path = "";
+      let path = null;
       if (values.remove) {
         path = "";
       } else if (values.file) {
@@ -305,22 +318,31 @@ function openAvatarForm(member) {
           setError(error.message);
           return false;
         }
-      } else {
-        setError("Pilih foto dulu.");
+      }
+      const statusChanged = own && (values.statusKind !== (member.statusKind || "") || values.statusText !== (member.status || ""));
+      if (path === null && !statusChanged) {
+        setError(own ? "Pilih foto atau ubah status dulu." : "Pilih foto dulu.");
         return false;
       }
-      await teamWrite({
-        apply(doc) {
-          const target = doc.members.find((item) => item && item.name === member.name);
-          if (!target) return;
-          if (path) target.avatar = path;
-          else delete target.avatar;
-        },
-        verify(doc) {
-          const target = doc.members.find((item) => item && item.name === member.name);
-          return Boolean(target) && (path ? target.avatar === path : !target.avatar);
-        }
-      }, path ? "Foto profil disimpan." : "Foto profil dihapus.");
+      if (statusChanged && values.statusKind && !values.statusText) {
+        setError("Isi keterangan status, misalnya \"Sedang review konten\".");
+        return false;
+      }
+      if (path !== null) {
+        await teamWrite({
+          apply(doc) {
+            const target = doc.members.find((item) => item && item.name === member.name);
+            if (!target) return;
+            if (path) target.avatar = path;
+            else delete target.avatar;
+          },
+          verify(doc) {
+            const target = doc.members.find((item) => item && item.name === member.name);
+            return Boolean(target) && (path ? target.avatar === path : !target.avatar);
+          }
+        }, path ? "Foto profil disimpan." : "Foto profil dihapus.");
+      }
+      if (statusChanged) await saveOwnStatus(values.statusKind, values.statusKind ? values.statusText : "");
       return true;
     }
   );
@@ -420,7 +442,7 @@ function renderMediaBlock(media) {
       player.controls = true;
       player.preload = "metadata";
       player.src = url;
-      box.replaceChildren(player, el("span", "media-caption", mediaMeta(media)));
+      box.replaceChildren(player, el("span", "media-caption", media.voice ? "Pesan suara" : mediaMeta(media)));
       return player;
     };
     if (mediaUrls.has(media.path)) {
@@ -428,7 +450,10 @@ function renderMediaBlock(media) {
       return box;
     }
     // Video/audio baru diunduh saat diputar supaya hemat kuota.
-    const play = button(`Putar ${mediaLabel(media).toLowerCase()} · ${formatBytes(media.size)}`, "media-play", async () => {
+    const playLabel = media.voice
+      ? `Putar pesan suara · ${formatDuration((media.duration || 0) * 1000)}`
+      : `Putar ${mediaLabel(media).toLowerCase()} · ${formatBytes(media.size)}`;
+    const play = button(playLabel, "media-play", async () => {
       play.disabled = true;
       play.querySelector("span").textContent = "Memuat...";
       try {
@@ -440,7 +465,8 @@ function renderMediaBlock(media) {
         setError(error.message);
       }
     }, PLAY_ICON);
-    box.append(play, el("span", "media-caption", media.name || ""));
+    if (!media.voice) box.append(play, el("span", "media-caption", media.name || ""));
+    else box.append(play);
     return box;
   }
 

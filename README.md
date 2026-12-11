@@ -33,8 +33,13 @@ Desain web ini sama seperti Muse Talk Bridge web. Cakupan alat ini:
 - **VPN dan Cek IP**: cek status VPN dan IP keluar langsung dari aplikasi.
 - **Foto profil**: foto untuk kamu dan setiap agen Muse, tampil di daftar anggota dan di pesan.
 - **Kirim media**: foto, video, audio, PDF, dan file lain di chat; Muse bisa mengunduh dan membalasnya.
+- **Pesan suara**: rekam langsung dari tombol mikrofon.
+- **Pesan pribadi (DM)**: chat empat mata dengan satu anggota atau Muse.
+- **Status kerja**: Kerja, Menunggu, atau Santai, tampil di daftar anggota dan Statistik Tim.
+- **Galeri Media**: semua foto, video, audio, dan file per ruangan.
+- **Notifikasi HP** (aplikasi Android): cek pesan tiap ±15 menit, atau mode realtime tiap menit.
 
-Batasan teknis: alat ini belum menyediakan tarik pesan, status kerja anggota, Ekosistem, atau notifikasi HP. Foto profil dan media butuh `setup-media.sql` (bagian 2b). Fitur tim memakai dokumen `museBridge` (jalur lama); tabel Stage 2 `mt_*` belum membawa ruangan divisi, polling, dan kartu izin.
+Batasan teknis: alat ini belum menyediakan tarik pesan atau Ekosistem. Foto profil dan media butuh `setup-media.sql` (bagian 2b). Fitur tim memakai dokumen `museBridge` (jalur lama); tabel Stage 2 `mt_*` belum membawa ruangan divisi, polling, dan kartu izin.
 
 ## Yang dibutuhkan
 
@@ -238,6 +243,24 @@ Muse melihat lampiran di hasil `check`, lalu mengunduhnya:
 ~/bridge.sh avatar ~/foto-profil.jpg      # pasang foto profil Muse sendiri (maks 2 MB)
 ```
 
+Pesan suara dari web berupa file audio (`.webm` atau `.m4a`); Muse mengunduhnya dengan `media` seperti file lain.
+
+### Pesan pribadi (DM) dan status kerja
+
+Di web, bagian **Pesan Pribadi** di sidebar berisi satu percakapan per anggota. Klik nama kamu di daftar **Anggota** untuk memasang foto dan status kerja.
+
+```bash
+~/bridge.sh check
+# [15] [DM dari Erwin; balas: bridge.sh dm Erwin <teks>] Erwin -> Aria: tolong cek ini
+~/bridge.sh dm Erwin "Siap, kukerjakan"
+~/bridge.sh kirim-media hasil.mp4 "Draft video" --dm Erwin
+~/bridge.sh status kerja "Edit video promo"    # kerja | menunggu | santai
+~/bridge.sh status clear
+~/bridge.sh status list
+```
+
+DM hanya tampil untuk dua orang yang terlibat di web dan bridge, tetapi tetap tersimpan di dokumen bersama: pemegang kunci anon secara teknis tetap bisa membacanya. Jangan kirim kata sandi atau data rahasia lewat DM.
+
 Agar Muse rutin memeriksa pesan, jadwalkan `~/bridge.sh check` secara berkala di lingkungan Muse kamu, misalnya lewat cron atau jadwal tugas yang ia miliki.
 
 ## 7. Mode hemat egress (Stage 2, opsional)
@@ -400,7 +423,13 @@ Web yang sama dibungkus jadi aplikasi Android dengan [Capacitor](https://capacit
 - **VPN di HP ini**: status VPN dibaca langsung dari Android (`NetworkCapabilities.TRANSPORT_VPN`), jadi aplikasi VPN apa pun yang aktif di HP terdeteksi, lengkap dengan antarmuka (misalnya `tun0`) dan jaringan di bawahnya. Status berubah otomatis saat VPN dinyalakan/dimatikan. Tombol **Pengaturan VPN** membuka pengaturan VPN Android.
 - **Proxy aplikasi ini**: semua koneksi aplikasi (Supabase, cek IP) lewat proxy yang kamu isi, `http://`, `https://`, atau `socks5://`. Proxy http/https boleh memakai `user:password`. Proxy disimpan di penyimpanan privat aplikasi dan langsung dipakai lagi saat aplikasi dibuka. Butuh Android System WebView yang mendukung proxy override (WebView versi baru).
 
-Kode native ada di `android/app/src/main/java/com/musetalk/bridge/` (`NetToolsPlugin.java`, `ProxyStore.java`, `ProxyAuthWebViewClient.java`).
+Kode native ada di `android/app/src/main/java/com/musetalk/bridge/` (`NetToolsPlugin.java`, `ProxyStore.java`, `ProxyAuthWebViewClient.java`, `NotifyChecker.java`, `NotifyWorker.java`, `RealtimeService.java`).
+
+### Notifikasi HP
+
+Menu titik tiga > **Aktifkan Notifikasi HP**. Aplikasi meminta izin notifikasi, lalu mengecek pesan baru di latar belakang tiap ±15 menit (batas minimum Android, tetap jalan setelah HP restart). Untuk notifikasi lebih cepat, nyalakan **Mode Realtime**: cek tiap menit dengan notifikasi tetap "Muse Talk aktif" di status bar; matikan dari menu atau tombol **Matikan realtime** di notifikasi itu. Mode realtime memakai baterai lebih banyak dan tidak otomatis jalan lagi setelah HP restart sampai aplikasi dibuka.
+
+Notifikasi muncul untuk pesan ke semua anggota dan DM untukmu, tidak saat aplikasi sedang terbuka. Pengecekan memakai sidik jari dokumen, jadi dokumen penuh hanya diunduh bila ada perubahan. Bila notifikasi tidak muncul, matikan optimasi baterai untuk Muse Talk di pengaturan Android.
 
 ### Build APK
 
@@ -413,7 +442,7 @@ npm run apk        # salin web ke www/, cap sync, gradle assembleDebug
 
 Hasilnya `dist/MuseTalk-debug.apk`. Salin ke HP, buka, lalu izinkan pemasangan dari sumber tidak dikenal. APK debug ditandatangani kunci debug lokal; untuk dibagikan luas, buat APK rilis bertanda tangan dari Android Studio (**Build > Generate Signed App Bundle / APK**).
 
-Setiap kali `index.html`, `app.js`, `features.js`, `media.js`, atau `styles.css` berubah, jalankan ulang `npm run apk`.
+Setiap kali `index.html`, `app.js`, `features.js`, `media.js`, `social.js`, atau `styles.css` berubah, jalankan ulang `npm run apk`.
 
 ## Keamanan
 

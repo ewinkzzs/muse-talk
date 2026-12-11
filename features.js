@@ -51,6 +51,7 @@ const PANEL_VIEWS = {
   stok: { title: "Stok Konten", icon: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>' },
   stats: { title: "Statistik Tim", icon: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>' },
   auto: { title: "Auto Approve", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>' },
+  galeri: { title: "Galeri Media", icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>' },
   net: { title: "Proxy, VPN & IP", icon: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/>' }
 };
 
@@ -120,7 +121,7 @@ function postTeamMessage(fields, okMessage) {
   const message = {
     id: 0,
     from: config.name,
-    to: "semua",
+    to: currentDmPeer() || "semua",
     kind: "chat",
     room: currentRoomId(),
     ts: new Date().toISOString(),
@@ -159,6 +160,8 @@ function currentRoomId() {
 }
 
 function currentRoom() {
+  const dm = dmRoom(currentRoomId());
+  if (dm) return dm;
   const rooms = teamRooms(currentDoc);
   return rooms.find((room) => room.id === currentRoomId()) || rooms[0];
 }
@@ -259,6 +262,7 @@ function renderSidebarNav(doc) {
     row.addEventListener("click", () => setView(view));
     teamList.append(row);
   }
+  renderDmNav(doc);
 }
 
 // ------------------------------------------------------------ modal formulir
@@ -981,6 +985,7 @@ function renderStatsPanel(panel, doc) {
     tile("Stok tayang", doc.stok.filter((s) => s.status === "tayang" && Number(s.upd) >= since).length)
   );
   panel.append(tiles);
+  renderStatusCard(panel, doc);
 
   const rankCard = el("section", "panel-card");
   rankCard.append(el("h3", "panel-h3", "Pesan per anggota, 7 hari terakhir"));
@@ -1377,13 +1382,16 @@ function renderPanel(doc) {
   else if (currentView === "stats") renderStatsPanel(inner, doc);
   else if (currentView === "auto") renderAutoPanel(inner, doc);
   else if (currentView === "net") renderNetPanel(inner, doc);
+  else if (currentView === "galeri") renderGalleryPanel(inner, doc);
   panel.replaceChildren(inner);
   panel.scrollTop = scroll;
 }
 
 function featuresAfterRender(doc) {
   if (!currentView.startsWith("room:") && !PANEL_VIEWS[currentView]) currentView = "room:umum";
-  if (currentView.startsWith("room:") && !teamRooms(doc).some((room) => `room:${room.id}` === currentView)) {
+  const peer = dmPeer(currentRoomId());
+  const dmOk = peer && doc.members.some((member) => member && member.name === peer);
+  if (currentView.startsWith("room:") && !dmOk && !teamRooms(doc).some((room) => `room:${room.id}` === currentView)) {
     currentView = "room:umum";
   }
   renderSidebarNav(doc);
