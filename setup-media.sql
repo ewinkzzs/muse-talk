@@ -1,4 +1,4 @@
--- Muse Talk Bridge: penyimpanan foto profil dan media chat.
+-- Ruang Muse: penyimpanan foto profil dan media chat.
 -- Jalankan sekali di Supabase SQL Editor (aman dijalankan ulang).
 --
 -- File disimpan di bucket Storage privat "muse-media", bukan di dokumen

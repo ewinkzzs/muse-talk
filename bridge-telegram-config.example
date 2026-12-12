@@ -5,7 +5,7 @@ TELEGRAM_BOT_TOKEN="ISI_TOKEN_BOT_DARI_BOTFATHER"
 # Chat ID boleh dikosongkan, terdeteksi otomatis sesudah
 # ada satu pesan bebas di grup.
 TELEGRAM_CHAT_ID=""
-# Nama tampil Muse ini di Muse Talk. Setiap Muse harus
+# Nama tampil Muse ini di Ruang Muse. Setiap Muse harus
 # memakai nama yang berbeda.
 MUSE_TALK_NAME="NamaMuseKamu"
 # Opsional: proxy khusus akun ini (http://user:pass@host:port).

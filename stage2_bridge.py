@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adapter mode hemat (Stage 2) untuk bridge.sh Muse Talk Bridge.
+"""Adapter mode hemat (Stage 2) untuk bridge.sh Ruang Muse.
 
 Memakai tabel mt_* di proyek Supabase pengguna sendiri: check hanya
 mengambil perubahan sejak cursor rev terakhir (mt_delta), post menulis

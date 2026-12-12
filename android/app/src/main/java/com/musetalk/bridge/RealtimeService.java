@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat;
 
 /**
  * Mode realtime: layanan latar depan yang cek pesan tiap menit. Android
- * mewajibkan notifikasi tetap "Muse Talk aktif" selama layanan berjalan.
+ * mewajibkan notifikasi tetap "Ruang Muse aktif" selama layanan berjalan.
  */
 public class RealtimeService extends Service {
     static final String ACTION_STOP = "com.musetalk.bridge.REALTIME_STOP";
@@ -78,7 +78,7 @@ public class RealtimeService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new NotificationCompat.Builder(this, NotifyChecker.CHANNEL_SERVICE)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Muse Talk aktif")
+            .setContentTitle("Ruang Muse aktif")
             .setContentText("Mode realtime: cek pesan tiap menit")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

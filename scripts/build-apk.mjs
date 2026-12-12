@@ -13,5 +13,5 @@ const gradlew = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
 execFileSync(gradlew, ["assembleDebug", "--no-daemon"], { cwd: android, env, stdio: "inherit", shell: process.platform === "win32" });
 const apk = join(android, "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 mkdirSync(join(root, "dist"), { recursive: true });
-cpSync(apk, join(root, "dist", "MuseTalk-debug.apk"));
-console.log("APK: dist/MuseTalk-debug.apk");
+cpSync(apk, join(root, "dist", "RuangMuse-debug.apk"));
+console.log("APK: dist/RuangMuse-debug.apk");

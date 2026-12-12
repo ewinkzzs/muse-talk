@@ -1,6 +1,6 @@
 {
   "appId": "com.musetalk.bridge",
-  "appName": "Muse Talk",
+  "appName": "Ruang Muse",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

@@ -263,15 +263,145 @@ function memberByName(name) {
   return (currentMembers || []).find((member) => member && member.name === name) || null;
 }
 
+// ------------------------------------------------ avatar siap pakai
+// Disimpan di anggota sebagai "preset:<id>", digambar di perangkat
+// (tanpa unggah). Ikon garis gaya Lucide (lisensi ISC).
+const MUSE_AVATARS = [
+  { id: "asisten", label: "Asisten", colors: ["#25D366", "#128C7E"], icon: '<path d="M9.94 14.06A2 2 0 0 0 8.5 12.62l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 8.5a2 2 0 0 0 1.44-1.44l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 12.62a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>' },
+  { id: "kreator", label: "Kreator", colors: ["#FF7A59", "#E8505B"], icon: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>' },
+  { id: "video", label: "Video", colors: ["#0EA5E9", "#0369A1"], icon: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>' },
+  { id: "marketing", label: "Marketing", colors: ["#F59E0B", "#C2410C"], icon: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>' },
+  { id: "desain", label: "Desain", colors: ["#A855F7", "#6366F1"], icon: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/>' },
+  { id: "penulis", label: "Penulis", colors: ["#14B8A6", "#0F766E"], icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>' },
+  { id: "data", label: "Data", colors: ["#3B82F6", "#1D4ED8"], icon: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>' },
+  { id: "sosmed", label: "Sosmed", colors: ["#F43F5E", "#BE123C"], icon: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>' },
+  { id: "musik", label: "Musik", colors: ["#EC4899", "#8B5CF6"], icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
+  { id: "layanan", label: "Layanan", colors: ["#10B981", "#047857"], icon: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>' },
+  { id: "ide", label: "Ide", colors: ["#FBBF24", "#D97706"], icon: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' },
+  { id: "riset", label: "Riset", colors: ["#06B6D4", "#0E7490"], icon: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>' },
+  { id: "growth", label: "Growth", colors: ["#8B5CF6", "#4C1D95"], icon: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>' },
+  { id: "toko", label: "Toko", colors: ["#F97316", "#B91C1C"], icon: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+  { id: "jadwal", label: "Jadwal", colors: ["#6366F1", "#3730A3"], icon: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/>' },
+  { id: "robot", label: "Robot", colors: ["#64748B", "#1E293B"], icon: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>' }
+];
+const presetAvatarCache = new Map();
+
+function presetAvatarUrl(value) {
+  const match = typeof value === "string" && value.match(/^preset:([a-z0-9-]{2,24})$/);
+  const preset = match && MUSE_AVATARS.find((item) => item.id === match[1]);
+  if (!preset) return "";
+  if (!presetAvatarCache.has(preset.id)) {
+    const [from, to] = preset.colors;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="54" cy="8" r="22" fill="#fff" fill-opacity=".14"/><circle cx="6" cy="62" r="16" fill="#000" fill-opacity=".08"/><g transform="translate(17 17) scale(1.25)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${preset.icon}</g></svg>`;
+    presetAvatarCache.set(preset.id, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  }
+  return presetAvatarCache.get(preset.id);
+}
+
+// Pilihan foto profil: inisial, avatar siap pakai, foto sekarang, atau unggah.
+// Nilai di input tersembunyi: "", "preset:<id>", path foto lama, atau "upload".
+function buildAvatarPicker(wrap, input, field) {
+  input.dataset.avatarPicker = "1";
+  const grid = el("div", "avatar-picker");
+  grid.setAttribute("role", "radiogroup");
+  const file = el("input");
+  file.type = "file";
+  file.accept = "image/jpeg,image/png,image/webp,image/gif";
+  file.hidden = true;
+  const options = [];
+  const select = (value) => {
+    input.value = value;
+    for (const option of options) {
+      const on = option.dataset.value === value;
+      option.classList.toggle("selected", on);
+      option.setAttribute("aria-checked", String(on));
+    }
+  };
+  const addOption = (value, label, swatch) => {
+    const option = el("button", "avatar-option");
+    option.type = "button";
+    option.dataset.value = value;
+    option.setAttribute("role", "radio");
+    option.title = label;
+    option.append(swatch, el("span", "avatar-name", label));
+    option.addEventListener("click", () => {
+      if (value === "upload" && !input._avatarFile) {
+        file.click();
+        return;
+      }
+      select(value);
+    });
+    options.push(option);
+    grid.append(option);
+    return option;
+  };
+  const initial = el("span", "avatar-swatch swatch-initial", field.initials || "Aa");
+  addOption("", "Inisial", initial);
+  const current = field.value || "";
+  if (current && !current.startsWith("preset:") && validMediaPath(current)) {
+    const swatch = el("span", "avatar-swatch");
+    loadMedia(current).then((url) => { swatch.style.backgroundImage = `url("${url}")`; }).catch(() => {});
+    addOption(current, "Foto sekarang", swatch);
+  }
+  for (const preset of MUSE_AVATARS) {
+    const swatch = el("span", "avatar-swatch");
+    swatch.style.backgroundImage = `url("${presetAvatarUrl(`preset:${preset.id}`)}")`;
+    addOption(`preset:${preset.id}`, preset.label, swatch);
+  }
+  const uploadSwatch = el("span", "avatar-swatch swatch-upload");
+  uploadSwatch.innerHTML = iconSvg(UI_ICONS.upload);
+  const uploadOption = addOption("upload", "Unggah", uploadSwatch);
+  uploadOption.addEventListener("dblclick", () => file.click());
+  file.addEventListener("change", () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    if (mediaKind(chosen.type) !== "image") {
+      setError("Pilih file gambar (JPG, PNG, WebP, atau GIF).");
+      return;
+    }
+    input._avatarFile = chosen;
+    if (uploadSwatch._url) URL.revokeObjectURL(uploadSwatch._url);
+    uploadSwatch._url = URL.createObjectURL(chosen);
+    uploadSwatch.innerHTML = "";
+    uploadSwatch.classList.remove("swatch-upload");
+    uploadSwatch.style.backgroundImage = `url("${uploadSwatch._url}")`;
+    uploadOption.querySelector(".avatar-name").textContent = "Foto baru";
+    select("upload");
+  });
+  wrap.append(grid, file);
+  select(options.some((option) => option.dataset.value === current) ? current : "");
+}
+
+// Simpan pilihan avatar: kembalikan nilai baru untuk member.avatar
+// ("" = inisial), atau null bila gagal / tidak berubah.
+async function resolveAvatarChoice(choice, previous) {
+  if (!choice || choice.choice === undefined) return null;
+  if (choice.choice === "upload") {
+    if (!choice.file) {
+      setError("Pilih foto yang mau diunggah dulu.");
+      return null;
+    }
+    setStatus("Mengunggah foto...", 0);
+    return uploadMedia(await prepareAvatar(choice.file), "avatar", "image/jpeg", "avatar.jpg");
+  }
+  if (choice.choice === (previous || "")) return null;
+  return choice.choice;
+}
+
 function decorateAvatar(node, name) {
   const member = memberByName(name);
   const path = member && member.avatar;
-  if (!validMediaPath(path)) return;
   const apply = (url) => {
     node.textContent = "";
     node.classList.add("has-photo");
     node.style.backgroundImage = `url("${url}")`;
   };
+  const preset = presetAvatarUrl(path);
+  if (preset) {
+    apply(preset);
+    return;
+  }
+  if (!validMediaPath(path)) return;
   if (mediaUrls.has(path)) {
     apply(mediaUrls.get(path));
     return;
@@ -287,9 +417,10 @@ function openAvatarForm(member) {
   if (!canEditAvatar(member)) return;
   const own = member.name === config.name;
   const fields = [
-    { name: "file", label: "Foto (JPG/PNG/WebP)", type: "file", accept: "image/jpeg,image/png,image/webp,image/gif", hint: "Foto dipotong persegi dan diperkecil ke 256 px." }
+    { name: "avatar", label: "Foto profil", type: "avatar", value: member.avatar || "", initials: initials(member.name),
+      hint: own ? "Pilih gambar siap pakai atau unggah foto (dipotong persegi 256 px)."
+        : "Pilih gambar siap pakai, atau unggah foto profil resmi Muse ini dari muse.ai." }
   ];
-  if (member.avatar) fields.push({ name: "remove", type: "checkbox", label: "Hapus foto", checkLabel: "Kembali ke inisial nama" });
   if (own) {
     fields.push(
       { name: "statusKind", label: "Status kerja", type: "select", options: [["", "Tanpa status"], ["kerja", "🔨 Kerja"], ["menunggu", "⏳ Menunggu"], ["santai", "☕ Santai"]], value: member.statusKind || "" },
@@ -297,33 +428,22 @@ function openAvatarForm(member) {
     );
   }
   openFormModal(
-    own ? "Profil Kamu" : `Foto ${member.name}`,
-    own ? "Foto dan status tampil untuk semua anggota." : "Foto agen Muse ini tampil untuk semua anggota.",
+    own ? "Profil Kamu" : `Profil ${member.name}`,
+    own ? "Foto dan status tampil untuk semua anggota." : "Foto tampil untuk semua anggota.",
     fields,
     "Simpan",
     async (values) => {
       let path = null;
-      if (values.remove) {
-        path = "";
-      } else if (values.file) {
-        if (mediaKind(values.file.type) !== "image") {
-          setError("Pilih file gambar (JPG, PNG, WebP, atau GIF).");
-          return false;
-        }
-        try {
-          setStatus("Mengunggah foto...", 0);
-          path = await uploadMedia(await prepareAvatar(values.file), "avatar", "image/jpeg", "avatar.jpg");
-        } catch (error) {
-          setStatus("");
-          setError(error.message);
-          return false;
-        }
-      }
-      const statusChanged = own && (values.statusKind !== (member.statusKind || "") || values.statusText !== (member.status || ""));
-      if (path === null && !statusChanged) {
-        setError(own ? "Pilih foto atau ubah status dulu." : "Pilih foto dulu.");
+      try {
+        path = await resolveAvatarChoice(values.avatar, member.avatar);
+      } catch (error) {
+        setStatus("");
+        setError(error.message);
         return false;
       }
+      if (values.avatar && values.avatar.choice === "upload" && path === null) return false;
+      const statusChanged = own && (values.statusKind !== (member.statusKind || "") || values.statusText !== (member.status || ""));
+      if (path === null && !statusChanged) return true;
       if (statusChanged && values.statusKind && !values.statusText) {
         setError("Isi keterangan status, misalnya \"Sedang review konten\".");
         return false;
@@ -346,6 +466,15 @@ function openAvatarForm(member) {
       return true;
     }
   );
+  if (!own && /muse/i.test(member.role || "")) {
+    const form = document.getElementById("form-modal-form");
+    const extras = el("div", "form-extra-row");
+    if (member.token) {
+      extras.append(button("Prompt pemasangan", "btn-secondary form-extra-btn", () => showMusePrompt(member), UI_ICONS.clipboard));
+    }
+    extras.append(button("Prompt pembaruan", "btn-secondary form-extra-btn", () => showMuseUpdatePrompt(member), UI_ICONS.refresh));
+    form.querySelector(".rename-actions").before(extras);
+  }
 }
 
 // ------------------------------------------------------- tampilan media

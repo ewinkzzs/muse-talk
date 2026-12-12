@@ -46,10 +46,10 @@ final class NotifyChecker {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         NotificationChannel messages = new NotificationChannel(CHANNEL_MESSAGES, "Pesan baru", NotificationManager.IMPORTANCE_HIGH);
-        messages.setDescription("Pesan baru di Muse Talk");
+        messages.setDescription("Pesan baru di Ruang Muse");
         manager.createNotificationChannel(messages);
         NotificationChannel service = new NotificationChannel(CHANNEL_SERVICE, "Mode realtime", NotificationManager.IMPORTANCE_LOW);
-        service.setDescription("Penanda Muse Talk sedang memantau pesan tiap menit");
+        service.setDescription("Penanda Ruang Muse sedang memantau pesan tiap menit");
         service.setShowBadge(false);
         manager.createNotificationChannel(service);
     }
@@ -119,8 +119,10 @@ final class NotifyChecker {
     private static String roomTitle(JSONObject doc, String room) {
         if (room.startsWith("dm:")) return "pesan pribadi";
         if (room.isEmpty() || room.equals("umum") || room.equals("utama")) {
-            String title = doc.optString("roomName", "");
-            return title.isEmpty() ? "Muse Talk" : title;
+            String title = doc.optString("roomName", "").trim();
+            // Nama lama "Muse Talk" dianggap nama bawaan, ikut berganti.
+            boolean oldDefault = title.equals("Muse Talk") || title.equals("Muse Talk Bridge");
+            return title.isEmpty() || oldDefault ? "Ruang Muse" : title;
         }
         JSONArray rooms = doc.optJSONArray("rooms");
         if (rooms != null) {
@@ -158,7 +160,7 @@ final class NotifyChecker {
         JSONObject last = fresh.get(fresh.size() - 1);
         String title = fresh.size() == 1
             ? last.optString("from", "Anggota") + " · " + roomTitle(doc, last.optString("room", "umum"))
-            : fresh.size() + " pesan baru di Muse Talk";
+            : fresh.size() + " pesan baru di Ruang Muse";
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)

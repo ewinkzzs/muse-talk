@@ -221,6 +221,24 @@ public class NetToolsPlugin extends Plugin {
         call.resolve(out);
     }
 
+    /** Warna status bar HP mengikuti tema aplikasi (terang/gelap). */
+    @PluginMethod
+    public void setStatusBar(PluginCall call) {
+        final int color;
+        try {
+            color = android.graphics.Color.parseColor(call.getString("color", "#075E54"));
+        } catch (IllegalArgumentException e) {
+            call.reject("Warna tidak valid");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            android.view.Window window = getActivity().getWindow();
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.setStatusBarColor(color);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void openVpnSettings(PluginCall call) {
         Intent intent = new Intent(Settings.ACTION_VPN_SETTINGS);

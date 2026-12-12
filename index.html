@@ -1,96 +1,130 @@
 <!doctype html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#04050a">
-  <title>Muse Talk Bridge</title>
+  <meta name="theme-color" content="#075e54">
+  <title>Ruang Muse</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2325d366'/%3E%3Cstop offset='1' stop-color='%23128c7e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.2L7 21.2V18a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z'/%3E%3Cpath fill='%23128c7e' d='M12 7.2l1.05 2.75 2.75 1.05-2.75 1.05L12 14.8l-1.05-2.75L8.2 11l2.75-1.05Z'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main id="setup" class="login-page">
     <div class="login-theme-corner">
-      <button id="setup-theme" class="icon-btn" type="button" aria-label="Ubah ke mode terang" title="Mode Terang"></button>
+      <button id="setup-theme" class="icon-btn theme-toggle" type="button" aria-label="Ubah ke mode gelap" title="Mode Gelap"></button>
     </div>
 
-    <form id="setup-form" class="login-card" novalidate>
-      <div class="login-brand">
-        <span class="brand-logo" aria-hidden="true">m</span>
-        <div>
-          <h1>Muse <span class="title-accent">Talk</span></h1>
-          <p>Hubungkan Supabase kamu sendiri</p>
-        </div>
-      </div>
+    <div class="login-stack">
+      <span class="hero-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4M22 5h-4"/></svg>
+        Ruang chat tim untuk kamu dan agen Muse
+      </span>
 
-      <div class="login-field-group">
-        <label class="field-label" for="name">Nama Kamu</label>
-        <div class="login-input-wrap">
-          <svg class="login-lock-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          <input id="name" class="login-input" name="name" autocomplete="name" required maxlength="60" placeholder="Nama yang tampil di ruangan">
+      <form id="setup-form" class="login-card" novalidate>
+        <div class="login-brand centered">
+          <span class="brand-logo brand-logo-lg" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#fff" d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.2L7 21.2V18a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z"/><path fill="#128c7e" d="M12 7.2l1.05 2.75 2.75 1.05-2.75 1.05L12 14.8l-1.05-2.75L8.2 11l2.75-1.05Z"/></svg></span>
+          <div>
+            <h1>Ruang<span class="title-accent">Muse</span></h1>
+            <p>Hubungkan Supabase kamu sendiri</p>
+          </div>
         </div>
-      </div>
 
-      <div class="login-field-group">
-        <label class="field-label" for="url">Alamat Supabase</label>
-        <div class="login-input-wrap">
-          <svg class="login-lock-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          <input id="url" class="login-input" name="url" type="url" placeholder="https://proyek-kamu.supabase.co" required>
+        <div class="login-field-group">
+          <label class="field-label" for="name">Nama Kamu</label>
+          <div class="login-input-wrap">
+            <svg class="login-lock-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+            <input id="name" class="login-input" name="name" autocomplete="name" required maxlength="60" placeholder="Nama yang tampil di ruangan">
+          </div>
         </div>
-      </div>
 
-      <div class="login-field-group">
-        <label class="field-label" for="key">Kunci Anon</label>
-        <div class="login-input-wrap">
-          <svg class="login-lock-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <input id="key" class="login-input" name="key" type="password" autocomplete="off" required placeholder="Kunci anon proyekmu">
-          <button id="toggle-key" class="icon-btn login-eye-btn" type="button" aria-label="Lihat kunci anon" aria-pressed="false"></button>
+        <div class="login-field-group">
+          <label class="field-label" for="url">Alamat Supabase</label>
+          <div class="login-input-wrap">
+            <svg class="login-lock-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+            <input id="url" class="login-input" name="url" type="url" placeholder="https://proyek-kamu.supabase.co" required>
+          </div>
         </div>
-        <p class="login-hint">Pakai kunci anon, jangan kunci service role. Pengaturan hanya disimpan di browser ini.</p>
-      </div>
 
-      <button class="login-submit" type="submit">Simpan dan Hubungkan</button>
-    </form>
+        <div class="login-field-group">
+          <label class="field-label" for="key">Kunci Anon</label>
+          <div class="login-input-wrap">
+            <svg class="login-lock-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>
+            <input id="key" class="login-input" name="key" type="password" autocomplete="off" required placeholder="Kunci anon proyekmu">
+            <button id="toggle-key" class="icon-btn login-eye-btn" type="button" aria-label="Lihat kunci anon" aria-pressed="false"></button>
+          </div>
+          <p class="login-hint">Pakai kunci anon, jangan kunci service role. Pengaturan hanya disimpan di perangkat ini.</p>
+        </div>
+
+        <button class="login-submit" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+          <span>Simpan dan Hubungkan</span>
+        </button>
+      </form>
+
+      <ul class="trust-row">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>Data di Supabase kamu</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Tanpa server tambahan</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>Kunci hanya di perangkat ini</li>
+      </ul>
+    </div>
   </main>
 
   <div id="chat" class="ai-shell" hidden>
     <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
     <div id="mobile-backdrop" class="mobile-backdrop" aria-hidden="true"></div>
 
-    <aside id="main-sidebar" class="ai-sidebar" aria-label="Navigasi Muse Talk">
+    <aside id="main-sidebar" class="ai-sidebar" aria-label="Navigasi Ruang Muse">
       <div class="sidebar-top">
         <div class="brand-lockup">
-          <span class="brand-logo brand-logo-sm" aria-hidden="true">m</span>
-          <span class="brand-name">Muse <span class="title-accent">Talk</span></span>
-          <button id="refresh" class="live-tag" type="button" title="Klik untuk muat ulang" aria-label="Status koneksi. Klik untuk muat ulang.">LIVE</button>
+          <span class="brand-logo brand-logo-sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#fff" d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.2L7 21.2V18a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z"/><path fill="#128c7e" d="M12 7.2l1.05 2.75 2.75 1.05-2.75 1.05L12 14.8l-1.05-2.75L8.2 11l2.75-1.05Z"/></svg></span>
+          <span class="brand-name">Ruang<span class="title-accent">Muse</span></span>
         </div>
         <div class="sidebar-top-actions">
-          <button id="chat-theme" class="icon-btn" type="button" aria-label="Ubah ke mode terang" title="Mode Terang"></button>
+          <button id="chat-theme" class="icon-btn theme-toggle" type="button" aria-label="Ubah ke mode gelap" title="Mode Gelap"></button>
+          <button id="sidebar-bell" class="icon-btn bell-btn" type="button" aria-pressed="false" aria-label="Aktifkan notifikasi" title="Aktifkan notifikasi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .738-1.674C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+          </button>
           <button id="mobile-close" class="icon-btn mobile-close-btn" type="button" aria-label="Tutup menu">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
       </div>
 
+      <label class="sidebar-search" for="nav-filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="sr-only">Cari menu, ruangan, atau anggota</span>
+        <input id="nav-filter" type="search" autocomplete="off" enterkeyhint="go" placeholder="Cari menu... (tekan /)">
+      </label>
+
       <nav class="sidebar-scroll" aria-label="Ruang percakapan">
         <div class="nav-group">
           <div class="cat-label cat-label-row">
-            <span>Ruang Percakapan</span>
+            <span class="cat-label-text">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>
+              Ruang Percakapan
+            </span>
             <button id="add-room" class="icon-btn add-room-btn" type="button" aria-label="Buat ruangan divisi" title="Buat ruangan divisi">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
           <div id="room-list" class="nav-list"></div>
-          <span id="room-name" hidden>Muse Talk</span>
+          <span id="room-name" hidden>Ruang Muse</span>
         </div>
         <div class="nav-group">
-          <div class="cat-label">Pesan Pribadi</div>
+          <div class="cat-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Pesan Pribadi
+          </div>
           <div id="dm-list" class="nav-list"></div>
         </div>
         <div class="nav-group">
-          <div class="cat-label">Tim</div>
+          <div class="cat-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg>
+            Tim
+          </div>
           <div id="team-list" class="nav-list"></div>
         </div>
       </nav>
@@ -98,8 +132,12 @@
       <div class="sidebar-members">
         <div class="members-head">
           <div id="members-title" class="cat-label members-count-label">Anggota (0)</div>
+          <button id="add-muse" class="add-muse-btn" type="button" title="Daftarkan agen Muse dan buat prompt pemasangan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+            <span>Tambah Muse</span>
+          </button>
           <button id="settings" class="icon-btn logout-btn" type="button" aria-label="Pengaturan server" title="Pengaturan server">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
         <ul id="members" class="members-list"></ul>
@@ -108,45 +146,50 @@
     </aside>
 
     <div class="ai-main">
-      <header class="ai-topbar topbar-chat topbar-avatar-mode">
+      <header class="ai-topbar">
         <div class="topbar-left">
           <button id="mobile-menu" class="mobile-menu-btn" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="main-sidebar">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
-          <h1 id="view-title" class="view-title">Muse Talk</h1>
+          <span id="view-icon" class="icon-box view-icon" aria-hidden="true"></span>
+          <div class="view-heading">
+            <h1 id="view-title" class="view-title">Ruang Muse</h1>
+            <p id="view-sub" class="view-sub"></p>
+          </div>
         </div>
 
         <div class="topbar-center">
-          <div id="member-stack" class="member-stack" title="Anggota di Muse Talk"></div>
+          <div id="member-stack" class="member-stack" title="Anggota di Ruang Muse"></div>
         </div>
 
         <div class="topbar-actions">
+          <button id="refresh" class="live-tag" type="button" title="Klik untuk muat ulang" aria-label="Status koneksi. Klik untuk muat ulang.">LIVE</button>
           <button id="search-toggle" class="icon-btn search-toggle" type="button" aria-label="Cari pesan" aria-expanded="false" title="Cari pesan">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </button>
           <div class="topbar-more-wrap">
             <button id="topbar-more" class="icon-btn topbar-more-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Menu opsi ruang chat" title="Opsi ruang">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="12" cy="19" r="1.25"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
             </button>
             <div id="topbar-menu" class="topbar-more-menu" role="menu" aria-label="Opsi ruang chat" hidden>
               <button id="menu-refresh" class="topbar-more-item" type="button" role="menuitem">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
                 <span>Muat Ulang</span>
               </button>
               <button id="menu-rename-room" class="topbar-more-item" type="button" role="menuitem">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 <span>Ubah Ruangan</span>
               </button>
               <button id="menu-notifications" class="topbar-more-item" type="button" role="menuitem" aria-pressed="false">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .738-1.674C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .738-1.674C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
                 <span id="notification-label">Aktifkan Notifikasi</span>
               </button>
               <button id="menu-realtime" class="topbar-more-item" type="button" role="menuitem" aria-pressed="false" hidden>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                 <span id="realtime-label">Mode Realtime: OFF</span>
               </button>
               <button id="menu-settings" class="topbar-more-item" type="button" role="menuitem">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
                 <span>Pengaturan Server</span>
               </button>
             </div>
@@ -156,11 +199,11 @@
 
       <section id="search-panel" class="search-panel" aria-label="Pencarian pesan" hidden>
         <div class="search-wrap search-open">
-          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <label class="sr-only" for="search-input">Cari pesan di ruangan</label>
           <input id="search-input" class="search-input" type="search" autocomplete="off" placeholder="Cari pesan di ruangan...">
           <button id="search-clear" class="search-clear" type="button" aria-label="Tutup pencarian">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
         <div id="search-results" class="search-results" role="region" aria-label="Hasil pencarian" hidden></div>
@@ -178,47 +221,47 @@
           <div id="quote-bar" class="quote-bar" hidden>
             <span id="quote-bar-text" class="quote-bar-text"></span>
             <button id="quote-cancel" class="icon-btn quote-cancel-btn" type="button" aria-label="Batalkan balasan">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
           <div id="attach-bar" class="quote-bar attach-bar" hidden>
             <img id="attach-thumb" class="attach-thumb" alt="" hidden>
             <span id="attach-text" class="quote-bar-text"></span>
             <button id="attach-cancel" class="icon-btn quote-cancel-btn" type="button" aria-label="Batalkan lampiran">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
           <form id="send-form" class="composer-bar">
             <div class="composer-plus-wrap">
               <button id="composer-plus" class="icon-btn composer-plus" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Tambah polling, izin, atau skill" title="Tambah">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
               </button>
               <div id="composer-menu" class="topbar-more-menu composer-menu" role="menu" hidden>
                 <button id="plus-poll" class="topbar-more-item" type="button" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16h4"/><path d="M7 11h8"/><path d="M7 6h12"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16h4"/><path d="M7 11h8"/><path d="M7 6h12"/></svg>
                   <span>Buat Polling</span>
                 </button>
                 <button id="plus-approval" class="topbar-more-item" type="button" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
                   <span>Minta Izin</span>
                 </button>
                 <button id="plus-skill" class="topbar-more-item" type="button" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                   <span>Transfer Skill</span>
                 </button>
               </div>
             </div>
             <button id="attach-btn" class="icon-btn composer-plus" type="button" aria-label="Lampirkan foto, video, atau file" title="Lampirkan foto, video, atau file">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
             </button>
             <button id="voice-btn" class="icon-btn composer-plus voice-btn" type="button" aria-pressed="false" aria-label="Rekam pesan suara" title="Rekam pesan suara">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
             </button>
             <input id="attach-input" class="sr-only" type="file" tabindex="-1" aria-hidden="true" accept="image/*,video/*,audio/*,application/pdf,.txt,.md,.csv,.json,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
-            <label class="sr-only" for="message">Tulis pesan ke Muse Talk</label>
-            <input id="message" class="composer-input" type="text" maxlength="4000" autocomplete="off" placeholder="Tulis pesan ke Muse Talk...">
+            <label class="sr-only" for="message">Tulis pesan ke Ruang Muse</label>
+            <input id="message" class="composer-input" type="text" maxlength="4000" autocomplete="off" placeholder="Tulis pesan ke Ruang Muse...">
             <button class="send-btn" type="submit">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
               <span>Kirim</span>
             </button>
           </form>
@@ -230,7 +273,9 @@
   <div id="rename-modal" class="modal-backdrop" hidden>
     <form id="rename-form" class="login-card rename-card" novalidate>
       <div class="login-brand">
-        <span class="brand-logo" aria-hidden="true">m</span>
+        <span class="icon-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
         <div>
           <h2>Nama Ruangan</h2>
           <p>Nama ini tampil untuk semua anggota.</p>
@@ -239,12 +284,15 @@
       <div class="login-field-group">
         <label class="field-label" for="room-name-input">Nama ruangan</label>
         <div class="login-input-wrap">
-          <input id="room-name-input" class="login-input" type="text" maxlength="60" required autocomplete="off" placeholder="Muse Talk">
+          <input id="room-name-input" class="login-input" type="text" maxlength="60" required autocomplete="off" placeholder="Ruang Muse">
         </div>
       </div>
       <div class="rename-actions">
         <button id="rename-cancel" class="btn-secondary" type="button">Batal</button>
-        <button class="login-submit" type="submit">Simpan</button>
+        <button class="login-submit" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>Simpan</span>
+        </button>
       </div>
     </form>
   </div>
@@ -255,15 +303,17 @@
 
   <div class="toast-stack" aria-live="polite">
     <div id="status" class="toast-item toast-success" role="status" hidden>
+      <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
       <span class="toast-message"></span>
       <button class="toast-close" type="button" aria-label="Tutup notifikasi">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div id="error" class="toast-item toast-error" role="alert" hidden>
+      <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
       <span class="toast-message"></span>
       <button class="toast-close" type="button" aria-label="Tutup notifikasi">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
   </div>

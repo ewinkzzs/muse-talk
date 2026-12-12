@@ -49,7 +49,17 @@ let busy = false;
 let currentDoc = null;
 let currentMembers = [];
 let currentMessages = [];
-let currentRoomName = "Muse Talk";
+// Nama ruang utama bawaan. Nama lama "Muse Talk" yang sempat tersimpan di
+// dokumen dianggap belum diganti, jadi ikut berganti ke nama baru.
+const DEFAULT_ROOM_NAME = "Ruang Muse";
+const OLD_DEFAULT_ROOM_NAMES = ["Muse Talk", "Muse Talk Bridge"];
+
+function roomNameOrDefault(value) {
+  const name = typeof value === "string" ? value.trim().slice(0, 60) : "";
+  return name && !OLD_DEFAULT_ROOM_NAMES.includes(name) ? name : DEFAULT_ROOM_NAME;
+}
+
+let currentRoomName = DEFAULT_ROOM_NAME;
 let replyToMessage = null;
 let openEmojiMessageKey = null;
 let knownMessageKeys = null;
@@ -102,21 +112,29 @@ function setError(text, timeout = 8000) {
 statusBox.querySelector(".toast-close").addEventListener("click", () => setStatus(""));
 errorBox.querySelector(".toast-close").addEventListener("click", () => setError(""));
 
-const THEME_KEY = "musetalk-bridge-theme";
+const THEME_KEY = "musetalk-theme";
 const sunIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 const moonIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
 const eyeIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const eyeOffIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
 
+const themeToggleHtml = `<span class="seg seg-light">${sunIcon}</span><span class="seg seg-dark">${moonIcon}</span>`;
+
 function applyTheme(theme) {
-  const next = theme === "light" ? "light" : "dark";
+  const next = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
   localStorage.setItem(THEME_KEY, next);
-  document.querySelector('meta[name="theme-color"]').content = next === "light" ? "#606BD8" : "#04050a";
+  const barColor = next === "dark" ? "#1f2c33" : "#075e54";
+  document.querySelector('meta[name="theme-color"]').content = barColor;
   for (const button of [document.getElementById("setup-theme"), document.getElementById("chat-theme")]) {
-    button.innerHTML = next === "dark" ? sunIcon : moonIcon;
+    button.innerHTML = themeToggleHtml;
     button.setAttribute("aria-label", next === "dark" ? "Ubah ke mode terang" : "Ubah ke mode gelap");
     button.title = next === "dark" ? "Mode Terang" : "Mode Gelap";
+  }
+  // Warna status bar HP mengikuti tema (hanya di aplikasi Android).
+  const tools = typeof nativeTools === "function" ? nativeTools() : null;
+  if (tools && typeof tools.setStatusBar === "function") {
+    Promise.resolve(tools.setStatusBar({ color: barColor })).catch(() => {});
   }
 }
 
@@ -128,9 +146,29 @@ function initials(name) {
   return String(name || "?").trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "?";
 }
 
+function nameHue(name) {
+  let hash = 0;
+  for (const char of String(name || "")) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return hash % 360;
+}
+
+function isMuseMember(name) {
+  const member = typeof memberByName === "function" ? memberByName(name) : null;
+  return Boolean(member && /muse/i.test(member.role || ""));
+}
+
+function museChip() {
+  const chip = document.createElement("span");
+  chip.className = "muse-chip";
+  chip.title = "Agen Muse";
+  chip.innerHTML = `${iconSvg(UI_ICONS.sparkles)}<span>Muse</span>`;
+  return chip;
+}
+
 function avatar(name, size, extraClass = "", singleInitial = false) {
   const item = document.createElement("span");
-  item.className = `avatar-fallback avatar-ring-muse ${extraClass}`.trim();
+  item.className = `avatar-fallback${isMuseMember(name) ? " avatar-muse" : ""} ${extraClass}`.trim();
+  item.style.setProperty("--av-h", String(nameHue(name)));
   item.style.width = `${size}px`;
   item.style.height = `${size}px`;
   item.setAttribute("aria-hidden", "true");
@@ -265,9 +303,7 @@ function normalizeDoc(doc) {
   if (!Array.isArray(normalized.stok)) normalized.stok = [];
   if (!normalized.monitor || typeof normalized.monitor !== "object") normalized.monitor = {};
   if (!Array.isArray(normalized.rooms)) normalized.rooms = [];
-  normalized.roomName = typeof normalized.roomName === "string" && normalized.roomName.trim()
-    ? normalized.roomName.trim().slice(0, 60)
-    : "Muse Talk";
+  normalized.roomName = roomNameOrDefault(normalized.roomName);
   return normalized;
 }
 
@@ -322,6 +358,9 @@ async function writeWithRetry(options = {}) {
   const verify = typeof options.verify === "function" ? options.verify : null;
   const skipIf = typeof options.skipIf === "function" ? options.skipIf : null;
   let lastDoc = null;
+  // Perangkat pemilik menandatangani pesannya dulu (Kunci Pemilik), supaya
+  // Muse bisa membedakannya dari pesan lain yang memakai nama pemilik.
+  if (desiredMessage && typeof signOwnerMessage === "function") await signOwnerMessage(desiredMessage);
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const fetched = await fetchDoc();
@@ -371,7 +410,12 @@ async function writeWithRetry(options = {}) {
 function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
+  const time = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return time;
+  const options = { day: "numeric", month: "short" };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  return `${date.toLocaleDateString("id-ID", options)} ${time}`;
 }
 
 function messageKey(message) {
@@ -589,7 +633,11 @@ function render(doc) {
     info.className = "member-info";
     const nameLine = document.createElement("div");
     nameLine.className = "member-name-line";
-    nameLine.textContent = member.name;
+    const nameText = document.createElement("span");
+    nameText.className = "member-name-text";
+    nameText.textContent = member.name;
+    nameLine.append(nameText);
+    if (/muse/i.test(member.role || "")) nameLine.append(museChip());
     const stateLine = document.createElement("div");
     stateLine.className = "member-state-line";
     stateLine.textContent = presence.text;
@@ -667,6 +715,9 @@ function render(doc) {
     sender.className = "turn-author";
     sender.textContent = message.from || "Tanpa nama";
     meta.append(sender);
+    if (!own && isMuseMember(message.from)) meta.append(museChip());
+    const ownerMark = typeof ownerMessageChip === "function" ? ownerMessageChip(message) : null;
+    if (ownerMark) meta.append(ownerMark);
     if (message.ts) {
       const time = document.createElement("span");
       time.className = "turn-time";
@@ -722,9 +773,20 @@ function render(doc) {
   if (currentMessages.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
+    const room = currentRoom();
+    const icon = document.createElement("span");
+    icon.className = "icon-box";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = iconSvg(room.dm ? UI_ICONS.lock : UI_ICONS.messageCircle);
+    const title = document.createElement("p");
+    title.className = "empty-title";
+    title.textContent = room.dm ? `Belum ada pesan dengan ${room.name}` : `Belum ada percakapan di ${room.name}`;
     const text = document.createElement("p");
-    text.textContent = `Belum ada percakapan di ruang ${currentRoom().name}.`;
-    empty.append(text);
+    text.className = "empty-sub";
+    text.textContent = room.dm
+      ? "Pesan pribadi hanya tampil untuk kalian berdua."
+      : "Kirim pesan pertama. Ketik @ untuk menyebut anggota.";
+    empty.append(icon, title, text);
     messagesList.append(empty);
   }
   if (nearBottom) chatViewport.scrollTop = chatViewport.scrollHeight;
@@ -901,6 +963,16 @@ function jumpToMessage(message) {
   setTimeout(() => target.classList.remove("msg-flash"), 1800);
 }
 
+function syncBell(active, supported = true) {
+  const bell = document.getElementById("sidebar-bell");
+  if (!bell) return;
+  const label = !supported ? "Notifikasi tidak didukung" : active ? "Notifikasi aktif. Klik untuk mematikan" : "Aktifkan notifikasi";
+  bell.classList.toggle("on", Boolean(active));
+  bell.setAttribute("aria-pressed", String(Boolean(active)));
+  bell.setAttribute("aria-label", label);
+  bell.title = label;
+}
+
 function updateNotificationButton() {
   if (nativeTools()) {
     updateNativeNotifyUi();
@@ -908,6 +980,7 @@ function updateNotificationButton() {
   }
   const supported = "Notification" in window;
   const active = Boolean(supported && notificationsEnabled && Notification.permission === "granted");
+  syncBell(active, supported);
   notificationButton.setAttribute("aria-pressed", String(active));
   notificationLabel.textContent = !supported
     ? "Notifikasi Tidak Didukung"
@@ -1192,6 +1265,7 @@ messageInput.addEventListener("input", updateMentionPopover);
 messageInput.addEventListener("blur", () => {
   setTimeout(() => { mentionPopover.hidden = true; }, 120);
 });
+document.getElementById("sidebar-bell").addEventListener("click", () => toggleNotifications());
 notificationButton.addEventListener("click", async () => {
   topbarMenu.hidden = true;
   topbarMore.setAttribute("aria-expanded", "false");
@@ -1224,7 +1298,7 @@ renameForm.addEventListener("submit", async (event) => {
         docToUpdate.roomName = nextName;
       },
       verify(docToCheck) {
-        return normalizeDoc(docToCheck).roomName === nextName;
+        return normalizeDoc(docToCheck).roomName === roomNameOrDefault(nextName);
       }
     });
     render(doc);
@@ -1247,7 +1321,7 @@ updateNotificationButton();
 initFeatures();
 initMedia();
 initSocial();
-applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
 if (config) {
   showChat();
   refresh(false);

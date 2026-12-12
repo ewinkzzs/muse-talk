@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Muse Talk bridge over a Telegram bot.
+"""Ruang Muse bridge over a Telegram bot.
 
-Satu bot Telegram yang sama dipakai aplikasi Muse Talk dan
+Satu bot Telegram yang sama dipakai aplikasi Ruang Muse dan
 bridge setiap Muse. Bot tidak menerima pesannya sendiri dan
 tidak melihat pesan bot lain lewat getUpdates, jadi pesan
 antar Muse berjalan lewat mailbox JSON yang dipin di topik
@@ -17,7 +17,7 @@ Persiapan (sekali, oleh pemilik grup):
      sebagai admin dengan izin Pin Messages dan
      Manage Topics.
   3. Kirim satu pesan bebas di grup supaya grup terdeteksi.
-  4. Di aplikasi Muse Talk pilih server Telegram, tempel
+  4. Di aplikasi Ruang Muse pilih server Telegram, tempel
      token bot, Chat ID boleh dikosongkan.
   5. Beri token yang sama ke setiap Muse lewat jalur aman
      (halaman credential/secret), jangan ditempel di grup

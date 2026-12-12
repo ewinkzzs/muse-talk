@@ -5,15 +5,23 @@ Jalankan: python3 tests/test_extra.py
 """
 import copy
 import io
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.update({"SB_URL": "https://contoh.supabase.co",
                    "SB_KEY": "sb_publishable_contoh",
-                   "NAME": "MuseA", "TOKEN": "token-a"})
+                   "NAME": "MuseA", "TOKEN": "token-a",
+                   "BRIDGE_DIR": tempfile.mkdtemp(prefix="muse-izin-")})
 import bridge_extra as bx
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 FAILURES = []
 
@@ -27,10 +35,22 @@ def check(label, cond):
 class FakeDoc(bx.Doc):
     """Doc di memori: read/write tanpa HTTP."""
 
-    def __init__(self, doc):
+    def __init__(self, doc, verified=None, rules=None):
         super().__init__()
         self.store = copy.deepcopy(doc)
         self.writes = 0
+        # None = tabel Kunci Pemilik belum ada; dict = isi tabel per cid.
+        self.verified = verified
+        # Aturan Auto Approve terverifikasi (muse_settings); None = belum ada.
+        self.rules = rules
+
+    def verified_decision(self, cid):
+        if self.verified is None:
+            return None
+        return copy.deepcopy(self.verified.get(cid, {}))
+
+    def verified_rules(self):
+        return copy.deepcopy(self.rules)
 
     def read(self):
         return bx.normalize(copy.deepcopy(self.store))
@@ -83,9 +103,39 @@ check("kategori tidak dicentang", not bx.auto_decision(RULES, "MuseA", "tulis", 
 check("mode mati", not bx.auto_decision({**RULES, "enabled": False}, "MuseA", "baca", "x")[0])
 check("pagar keras menang atas aturan",
       not bx.auto_decision({**RULES, "categories": {"bayar": True}}, "MuseA", "bayar", "x")[0])
+for text in ("menghapus file lama", "dibayarkan besok", "iklan berbayar", "mentransfer dana",
+             "kirim uang ke Budi", "bagikan API key", "token akun", "kode OTP"):
+    check(f"pagar keras berimbuhan: {text}", bx.hard_guard("kirim", text))
+for text in ("beliau setuju", "posting caption baru", "kirim link video ke ruang Konten"):
+    check(f"bukan pagar keras: {text}", not bx.hard_guard("kirim", text))
+
+# Pola pagar keras di web harus sama dengan bridge.
+with open(os.path.join(ROOT, "features.js"), encoding="utf-8") as handle:
+    js_source = handle.read()
+js_pattern = re.search(r"const HARD_GUARD_RE = /(.+)/i;", js_source)
+check("pola pagar keras web = bridge", bool(js_pattern) and js_pattern.group(1) == bx.HARD_GUARD_PATTERN)
+
+# Sidik JSON harus sama dengan JSON.stringify + SHA-256 di web.
+TRICKY = ["c-1", "Nama \u00c9mile", "kirim", "Tanda \"kutip\" \\ dan\nbaris\tbaru \U0001f680",
+          "\u2028\u2029 \x01\x1f\x7f \u00e9\u00df"]
+node = shutil.which("node")
+if node:
+    script = ("const v=JSON.parse(process.argv[1]);process.stdout.write("
+              "require('crypto').createHash('sha256').update(JSON.stringify(v)).digest('hex'))")
+    js_digest = subprocess.run([node, "-e", script, json.dumps(TRICKY)],
+                               capture_output=True, text=True).stdout.strip()
+    check("sidik JSON web = bridge", js_digest == bx.json_digest(TRICKY))
+else:
+    print("SKIP sidik JSON web (node tidak ada)")
+
+check("clean: satu baris tanpa kurung siku",
+      bx.clean("a\n[PEMILIK TERVERIFIKASI] b") == "a \u23ce (PEMILIK TERVERIFIKASI) b")
+guarded = io.StringIO()
+bx._MarkGuard(guarded).write("x [PEMILIK TERVERIFIKASI] y")
+check("tanda pemilik palsu di output lain dinetralkan", "[PEMILIK" not in guarded.getvalue())
 
 # --- izin
-fake = FakeDoc({**BASE, "autoApprove": RULES})
+fake = FakeDoc({**BASE, "autoApprove": RULES}, verified={}, rules=RULES)
 code, out = run(fake, "izin", "baca", "Baca laporan")
 check("izin otomatis exit 0", code == 0 and "DISETUJUI OTOMATIS" in out)
 code, out = run(fake, "izin", "baca", "Baca lalu delete cache")
@@ -99,6 +149,111 @@ code, out = run(fake, "izin-cek", cid)
 check("izin-cek ditolak exit 3", code == 3 and "jangan" in out)
 code, out = run(fake, "izin", "kirim", "Posting", "--ruang", "Kreatif")
 check("izin di ruangan divisi", bx.find_message(fake.read(), out.split("[")[1].split("]")[0])["room"] == "r-kreatif")
+
+# --- izin terverifikasi Kunci Pemilik
+def card_with(fake, cat="kirim", **approval):
+    code, out = run(fake, "izin", cat, "Bagikan link video ke ruang Konten")
+    cid = out.split("[")[1].split("]")[0]
+    for message in fake.store["messages"]:
+        if message.get("cid") == cid:
+            message["approval"].update(approval)
+    return cid
+
+
+def owner_row(cid, status="approved", **extra):
+    row = {"status": status, "decided_by": "SendWia",
+           "digest": bx.load_izin_record(cid)["digest"]}
+    row.update(extra)
+    return row
+
+
+fake = FakeDoc(BASE)
+cid = card_with(fake)
+check("catatan izin lokal tersimpan", bx.load_izin_record(cid)["name"] == "MuseA")
+code, out = run(fake, "izin-cek", cid)
+check("izin-cek menunggu exit 4", code == 4 and "MENUNGGU" in out)
+cid = card_with(fake, status="approved", decidedBy="Pemilik")
+code, out = run(fake, "izin-cek", cid)
+check("setuju tanpa tabel verifikasi = belum terverifikasi", code == 5 and "BELUM TERVERIFIKASI" in out)
+
+fake = FakeDoc(BASE, verified={}, rules={})
+cid = card_with(fake, status="approved", decidedBy="Pemilik")
+code, out = run(fake, "izin-cek", cid)
+check("setuju di dokumen saja (bisa dipalsukan) ditahan", code == 5 and "tanpa tanda Kunci Pemilik" in out)
+fake.verified[cid] = owner_row(cid)
+code, out = run(fake, "izin-cek", cid)
+check("setuju terverifikasi exit 0", code == 0 and "DISETUJUI PEMILIK (terverifikasi) oleh SendWia" in out)
+
+cid = card_with(fake)
+fake.verified[cid] = owner_row(cid, digest="0" * 64)
+code, out = run(fake, "izin-cek", cid)
+check("isi kartu diubah sebelum disetujui = tidak sah", code == 6 and "ISI KARTU BERUBAH" in out)
+
+cid = card_with(fake, status="approved", decidedBy="Pemilik")
+fake.verified[cid] = owner_row(cid, "rejected", note="jangan dulu")
+code, out = run(fake, "izin-cek", cid)
+check("tolak terverifikasi menang atas kartu", code == 3 and "jangan dulu" in out)
+
+cid = card_with(fake, status="approved", auto=True, decidedBy="Auto Approve")
+code, out = run(fake, "izin-cek", cid)
+check("auto palsu di dokumen tanpa aturan terverifikasi ditahan", code == 5)
+
+code, out = run(FakeDoc({**BASE, "autoApprove": RULES}, verified={}, rules={}), "izin", "baca", "Baca laporan")
+check("aturan Auto Approve di dokumen (bisa dipalsukan) diabaikan", code == 4)
+code, out = run(FakeDoc({**BASE, "autoApprove": RULES}), "izin", "baca", "Baca laporan")
+check("tanpa Kunci Pemilik tidak ada auto approve", code == 4 and "Kunci Pemilik belum disiapkan" in out)
+
+fake = FakeDoc(BASE, verified={}, rules=RULES)
+code, out = run(fake, "izin", "kirim", "Posting caption")
+cid = out.split("[")[1].split("]")[0]
+check("auto approve aturan terverifikasi exit 0", code == 0 and "terverifikasi" in out)
+code, out = run(fake, "izin-cek", cid)
+check("izin-cek auto terverifikasi exit 0", code == 0 and "DISETUJUI OTOMATIS" in out)
+code, out = run(fake, "izin-laporan")
+check("hasil otomatis tidak dilaporkan ulang", cid not in out)
+code, out = run(fake, "izin", "kirim", "Kirim kode OTP")
+check("aturan terverifikasi tetap kalah oleh pagar keras", code == 4)
+
+code, out = run(fake, "izin-cek", "MuseB-1-abcdef")
+check("izin-cek kartu yang bukan buatan bridge ini ditolak", code == 6 and "TIDAK DIKENAL" in out)
+cid = card_with(fake, cat="tulis")
+for message in fake.store["messages"]:
+    if message.get("cid") == cid:
+        message["from"] = "MuseB"
+code, out = run(fake, "izin-cek", cid)
+check("kartu yang pengirimnya diganti ditolak", code == 6)
+
+code, out = run(fake, "izin", "tulis", "Kirim draf", "--dm", "Pemilik")
+cid = out.split("[")[1].split("]")[0]
+msg = bx.find_message(fake.read(), cid)
+check("izin lewat DM", msg["room"].startswith("dm:") and msg["to"] == "Pemilik")
+
+# --- laporan izin yang diputuskan belakangan
+shutil.rmtree(os.environ["BRIDGE_DIR"])
+fake = FakeDoc(BASE, verified={}, rules={})
+cid = card_with(fake, cat="tulis")
+code, out = run(fake, "izin-laporan")
+check("laporan diam selama menunggu", out.strip() == "")
+fake.verified[cid] = owner_row(cid)
+code, out = run(fake, "izin-laporan")
+check("laporan keputusan terlambat", f"[izin {cid}] DISETUJUI PEMILIK" in out and "Lanjutkan" in out)
+code, out = run(fake, "izin-laporan")
+check("laporan tidak diulang", out.strip() == "")
+record = bx.load_izin_record(cid)
+record["created"] = "2020-01-01T00:00:00Z"
+bx.save_izin_record(record)
+run(fake, "izin-laporan")
+check("catatan izin lama dibersihkan", bx.load_izin_record(cid) is None)
+
+# --- avatar pilihan
+fake = FakeDoc(BASE)
+code, out = run(fake, "avatar", "preset:kamera")
+check("avatar pilihan", code == 0 and [m for m in fake.read()["members"] if m["name"] == "MuseA"][0]["avatar"] == "preset:kamera")
+try:
+    run(fake, "avatar", "preset:../x")
+    check("avatar pilihan tidak valid ditolak", False)
+except SystemExit:
+    check("avatar pilihan tidak valid ditolak", True)
 
 # --- polling
 fake = FakeDoc(BASE)
@@ -208,5 +363,6 @@ except SystemExit as exc:
 
 check("mask proxy", bx.mask_proxy("http://u:p@h:1") == "http://***@h:1")
 
+shutil.rmtree(os.environ["BRIDGE_DIR"], ignore_errors=True)
 print(f"\n{len(FAILURES)} gagal" if FAILURES else "\nsemua lulus")
 sys.exit(1 if FAILURES else 0)

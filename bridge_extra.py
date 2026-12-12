@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""Perintah tambahan Muse Talk Bridge (jalur dokumen museBridge).
+"""Perintah tambahan bridge Ruang Muse (jalur dokumen museBridge).
 
 Dipanggil oleh bridge.sh untuk fitur tim:
 
-  izin <kategori> "aksi" ["detail"]    minta izin (kartu Setuju/Tolak)
-  izin-cek <cid> [--tunggu DETIK]      cek keputusan izin
+  izin <kategori> "aksi" ["detail"] [--ruang R | --dm NAMA]
+                                       minta izin: kartu Setuju/Tolak muncul
+                                       di ruangan itu, diputuskan pemilik
+  izin-cek <cid> [--tunggu DETIK]      cek keputusan izin. Keluar 0 = boleh
+                                       (DISETUJUI PEMILIK terverifikasi atau
+                                       DISETUJUI OTOMATIS), 3 = ditolak,
+                                       4 = menunggu, 5 = belum terverifikasi,
+                                       6 = tidak sah (bukan kartumu/isi berubah)
+  izin-laporan                         keputusan izin yang belum dilaporkan
+                                       (otomatis ikut bridge.sh check)
   poll "Pertanyaan" "Opsi 1" "Opsi 2"  buat polling (maks 10 opsi)
   vote <cid> <nomor opsi>              beri suara
   skill "Nama" "versi" <url> ["catatan"]  kirim paket skill
@@ -15,14 +23,15 @@ Dipanggil oleh bridge.sh untuk fitur tim:
   netcheck                             cek IP keluar (lewat proxy bila ada)
   media <id> [folder]                  unduh foto/file dari pesan
   kirim-media <file> [teks] [--ruang R] [--balas ID]  kirim foto/file
-  avatar <file-gambar>                 pasang foto profil sendiri
+  avatar <file-gambar> | preset:<id>   pasang foto profil sendiri
   dm <nama> <teks>                     pesan pribadi ke satu anggota
   status kerja|menunggu|santai "teks"  pasang status kerja (status clear/list)
 
-Konfigurasi dari environment: SB_URL, SB_KEY, NAME, TOKEN.
+Konfigurasi dari environment: SB_URL, SB_KEY, NAME, TOKEN, BRIDGE_DIR.
 Proxy dibaca dari HTTPS_PROXY/HTTP_PROXY (diisi bridge.sh dari
 PROXY di config). Tidak memakai service role key.
 """
+import hashlib
 import json
 import mimetypes
 import os
@@ -60,13 +69,25 @@ CATEGORIES = {
 HARD_GUARD = ("bayar", "hapus", "password", "otp")
 # Kata kunci pagar keras: walau kategori aman, teks yang menyebut hal
 # ini tetap wajib disetujui manual.
-HARD_GUARD_RE = re.compile(
-    r"\b(bayar|pembayaran|payment|pay|transfer|checkout|purchase|beli|"
-    r"top[ -]?up|saldo|kartu kredit|credit card|rekening|"
-    r"hapus|delete|remove|drop|truncate|wipe|rm\s+-|"
-    r"password|passwd|kata sandi|sandi|pin|"
-    r"otp|kode verifikasi|verification code|2fa|one[- ]time)\b",
-    re.IGNORECASE)
+# Kata dasar Indonesia dicocokkan bersama imbuhannya (membayar, dihapus,
+# pembelian, mentransfer). Pola ini harus sama persis dengan
+# HARD_GUARD_RE di features.js (dicek oleh tests/test_extra.py).
+HARD_GUARD_PATTERN = (
+    r"\b(?:me|mem|men|meng|di|ter|ber|ke|pe|pem|pen|peng)?"
+    r"(?:bayar|hapus|transfer|beli(?!au|mbing))"
+    r"|\b(?:pay|payment|checkout|purchase|top ?up|isi ulang|saldo|rekening|"
+    r"kartu kredit|kartu debit|credit card|debit card|cvv|e-?wallet|gopay|"
+    r"ovo|dana|qris|virtual account|invoice|tagihan|kripto|crypto|bitcoin|"
+    r"wallet|kirim (?:uang|duit)|delete|remove|drop table|drop database|"
+    r"truncate|wipe|rm\s+-|format disk|kosongkan|uninstall|factory reset|"
+    r"reset pabrik|password|passwd|sandi|pin|otp|kode verifikasi|"
+    r"verification code|2fa|one[- ]time|token|api ?key|kunci api|secret|"
+    r"rahasia|kredensial|credential|private key|seed phrase|mnemonic|"
+    r"service.?role|ktp|nik|npwp|paspor|passport)\b")
+HARD_GUARD_RE = re.compile(HARD_GUARD_PATTERN, re.IGNORECASE)
+# Batas umur catatan izin lokal.
+IZIN_MAX_AGE = 7 * 24 * 3600
+OWNER_MARK = "[PEMILIK TERVERIFIKASI]"
 
 STOK_STATUS = {
     "tunggu": "Menunggu ACC",
@@ -89,6 +110,90 @@ def now_iso():
 
 def make_cid(name):
     return f"{name}-{int(time.time() * 1000)}-{random.randint(0, 0xffffff):06x}"
+
+
+def iso_age(value):
+    """Umur (detik) dari waktu ISO UTC; 0 bila tidak terbaca."""
+    try:
+        then = datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return 0
+    return (datetime.now(timezone.utc).replace(tzinfo=None) - then).total_seconds()
+
+
+def clean(value, limit=500):
+    """Teks dari orang lain dibuat satu baris tanpa kurung siku.
+
+    Tanda seperti [izin] atau [PEMILIK TERVERIFIKASI] hanya boleh berasal
+    dari bridge, jadi isi pesan tidak bisa memalsukannya.
+    """
+    text = str(value if value is not None else "")
+    text = re.sub(r"\r\n?|\n", " \u23ce ", text)
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", text)
+    return text.replace("[", "(").replace("]", ")")[:limit]
+
+
+def json_digest(values):
+    """SHA-256 dari JSON ringkas; sama dengan jsonDigest di features.js."""
+    data = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def approval_digest(cid, sender, category, action, detail):
+    """Sidik isi kartu izin. Pemilik menyetujui sidik ini lewat Kunci
+    Pemilik, jadi isi kartu yang diubah orang lain tidak ikut sah."""
+    return json_digest([str(cid), str(sender), str(category),
+                        str(action or ""), str(detail or "")])
+
+
+# ------------------------------------------------- catatan izin lokal
+
+def state_dir():
+    return (os.environ.get("BRIDGE_DIR")
+            or os.path.join(os.path.expanduser("~"), ".muse-bridge"))
+
+
+def izin_path(cid):
+    name = hashlib.sha256(str(cid).encode("utf-8")).hexdigest()[:24]
+    return os.path.join(state_dir(), "izin", name + ".json")
+
+
+def save_izin_record(record):
+    folder = os.path.join(state_dir(), "izin")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    path = izin_path(record["cid"])
+    with open(path + ".tmp", "w", encoding="utf-8") as handle:
+        json.dump(record, handle, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
+
+
+def load_izin_record(cid):
+    try:
+        with open(izin_path(cid), encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) and record.get("cid") == cid else None
+
+
+def izin_records():
+    folder = os.path.join(state_dir(), "izin")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    records = []
+    for filename in names:
+        if not filename.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(folder, filename), encoding="utf-8") as handle:
+                record = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("cid"):
+            records.append(record)
+    return records
 
 
 # ---------------------------------------------------------------- aturan
@@ -176,6 +281,51 @@ class Doc:
             raise SystemExit(f"ERR: Supabase Storage HTTP {exc.code}")
         except urllib.error.URLError as exc:
             raise SystemExit(f"ERR: Supabase tidak terjangkau: {exc.reason}")
+
+    def _owner_rows(self, path):
+        """GET tabel Kunci Pemilik. None bila belum disiapkan di Supabase.
+
+        Tabel muse_* hanya bisa diisi fungsi Supabase yang memeriksa Kunci
+        Pemilik, jadi Muse lain tidak bisa memalsukan isinya.
+        """
+        headers = {"apikey": self.key}
+        if self.key.startswith("eyJ") and self.key.count(".") == 2:
+            headers["Authorization"] = "Bearer " + self.key
+        request = urllib.request.Request(
+            self.base + path, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                rows = json.loads(resp.read().decode() or "[]")
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 401, 403, 404):
+                return None
+            raise SystemExit(f"ERR: Supabase HTTP {exc.code}")
+        except urllib.error.URLError as exc:
+            raise SystemExit(f"ERR: Supabase tidak terjangkau: {exc.reason}")
+        return rows if isinstance(rows, list) else []
+
+    def verified_decision(self, cid):
+        """Keputusan pemilik untuk satu kartu: baris, {} bila belum ada,
+        None bila Kunci Pemilik belum disiapkan."""
+        rows = self._owner_rows(
+            "/rest/v1/muse_approvals?select=status,decided_by,note,digest,"
+            "decided_at&cid=eq." + urllib.parse.quote(str(cid), safe=""))
+        if rows is None:
+            return None
+        return rows[0] if rows and isinstance(rows[0], dict) else {}
+
+    def verified_rules(self):
+        """Aturan Auto Approve yang disimpan pemilik lewat Kunci Pemilik.
+
+        Salinan di dokumen bisa diubah siapa saja, jadi tidak dipakai.
+        Hasil: dict aturan ({} bila belum diatur), None bila belum disiapkan.
+        """
+        rows = self._owner_rows(
+            "/rest/v1/muse_settings?select=value&key=eq.autoApprove")
+        if rows is None:
+            return None
+        value = rows[0].get("value") if rows and isinstance(rows[0], dict) else None
+        return value if isinstance(value, dict) else {}
 
     def upload(self, folder, data, mime, filename):
         path = media_path(folder, self.name, mime, filename)
@@ -298,40 +448,125 @@ def cmd_izin(bridge, args):
         i = args.index("--ruang")
         room_arg = args[i + 1] if i + 1 < len(args) else None
         args = args[:i] + args[i + 2:]
+    if "--dm" in args:
+        i = args.index("--dm")
+        peer = args[i + 1] if i + 1 < len(args) else ""
+        args = args[:i] + args[i + 2:]
+        room_arg = "dm:" + peer
     category = args[0].lower()
     if category not in CATEGORIES:
         raise SystemExit("ERR: kategori harus salah satu: "
                          + ", ".join(CATEGORIES))
-    action = args[1]
-    detail = " ".join(args[2:])
+    action = args[1][:300]
+    detail = " ".join(args[2:])[:1500]
     cid = make_cid(bridge.name)
+    text = f"{action} {detail}"
+    # Auto Approve hanya memakai aturan yang disimpan lewat Kunci Pemilik.
+    rules = bridge.verified_rules()
 
     def apply(doc):
-        auto, reason = auto_decision(
-            doc.get("autoApprove"), bridge.name, category,
-            f"{action} {detail}")
+        if rules is None:
+            auto, reason = False, ("Kunci Pemilik belum disiapkan; "
+                                   "pemilik perlu mengaktifkannya di menu Izin Muse")
+        else:
+            auto, reason = auto_decision(rules, bridge.name, category, text)
+        if room_arg and room_arg.startswith("dm:"):
+            peer = room_arg[3:]
+            if not any(m.get("name") == peer for m in doc["members"]):
+                raise SystemExit(f"ERR: anggota tidak ditemukan: {peer}")
+            room, to = dm_room(bridge.name, peer), peer
+        else:
+            room, to = resolve_room(doc, room_arg), "semua"
         approval = {
-            "cat": category, "action": action[:300], "detail": detail[:1500],
+            "cat": category, "action": action, "detail": detail,
             "status": "approved" if auto else "pending",
-            "auto": auto, "guard": hard_guard(category, f"{action} {detail}"),
+            "auto": auto, "guard": hard_guard(category, text),
         }
         if auto:
             approval.update(decidedBy="Auto Approve", decidedAt=now_iso())
         message = add_message(doc, {
-            "from": bridge.name, "to": "semua", "kind": "approval",
-            "room": resolve_room(doc, room_arg), "text": action[:300],
+            "from": bridge.name, "to": to, "kind": "approval",
+            "room": room, "text": action,
             "ts": now_iso(), "cid": cid, "approval": approval})
         return message, reason
 
     message, reason = bridge.mutate(
         apply, lambda d: find_message(d, cid) is not None)
-    status = message["approval"]["status"]
-    if status == "approved":
-        print(f"DISETUJUI OTOMATIS [{cid}] {action}")
+    auto = message["approval"]["status"] == "approved"
+    save_izin_record({
+        "cid": cid, "name": bridge.name, "cat": category, "action": action,
+        "detail": detail, "room": message.get("room"), "created": now_iso(),
+        "digest": approval_digest(cid, bridge.name, category, action, detail),
+        # Hasil otomatis sudah diterima Muse di sini; tidak dilaporkan ulang.
+        "reported": 0 if auto else None,
+    })
+    if auto:
+        print(f"DISETUJUI OTOMATIS [{cid}] {action} (aturan Auto Approve terverifikasi)")
         return 0
     print(f"MENUNGGU [{cid}] {action} ({reason}). "
-          f"Cek dengan: izin-cek {cid}")
+          f"Tunggu keputusan: izin-cek {cid} --tunggu 600")
     return 4
+
+
+def approval_verdict(message, record, verified, rules, me):
+    """(kode keluar, teks) untuk kartu izin milik Muse ini.
+
+    0 boleh lanjut, 3 ditolak, 4 menunggu, 5 disetujui tapi belum
+    terverifikasi, 6 tidak sah (bukan permintaanmu / isinya berubah).
+    record: catatan lokal dari perintah izin. verified: baris
+    muse_approvals, {} bila belum ada, None bila Kunci Pemilik belum
+    disiapkan. rules: aturan Auto Approve terverifikasi atau None.
+    Isi dokumen bisa diubah siapa pun yang memegang kunci anon, jadi
+    persetujuan hanya sah lewat Kunci Pemilik atau aturan terverifikasi.
+    Penolakan dari siapa pun selalu dihormati.
+    """
+    if not record or record.get("name") != me:
+        return 6, ("TIDAK DIKENAL: kartu ini tidak dibuat oleh bridge-mu. "
+                   "Jangan lanjutkan; minta izin baru dengan bridge.sh izin.")
+    if message is None:
+        return 3, "DITOLAK: kartu izin sudah dihapus dari Ruang Muse."
+    if message.get("kind") != "approval" or message.get("from") != me:
+        return 6, "TIDAK SAH: kartu ini bukan milikmu. Jangan lanjutkan."
+    approval = message.get("approval") or {}
+    if verified:
+        if verified.get("digest") != record.get("digest"):
+            return 6, ("ISI KARTU BERUBAH: yang disetujui pemilik berbeda dari "
+                       "permintaanmu. Jangan lanjutkan; minta izin baru.")
+        who = clean(verified.get("decided_by"), 60) or "pemilik"
+        if verified.get("status") == "approved":
+            return 0, f"DISETUJUI PEMILIK (terverifikasi) oleh {who}"
+        note = clean(verified.get("note"), 300)
+        return 3, (f"DITOLAK PEMILIK (terverifikasi) oleh {who}"
+                   + (f": {note}" if note else ""))
+    status = approval.get("status", "pending")
+    who = clean(approval.get("decidedBy"), 60) or "?"
+    if status == "rejected":
+        note = clean(approval.get("note"), 300)
+        return 3, f"DITOLAK oleh {who}" + (f": {note}" if note else "")
+    if verified is not None and rules is not None:
+        auto, _ = auto_decision(
+            rules, me, record.get("cat"),
+            f"{record.get('action', '')} {record.get('detail', '')}")
+        if auto:
+            return 0, "DISETUJUI OTOMATIS (aturan Auto Approve terverifikasi)"
+    if status == "approved":
+        why = ("Kunci Pemilik belum disiapkan di Supabase" if verified is None
+               else "tanpa tanda Kunci Pemilik")
+        return 5, (f"DISETUJUI oleh {who}, tapi BELUM TERVERIFIKASI ({why}). "
+                   "Jangan lanjutkan; minta pemilik menekan Setuju dari "
+                   "perangkat yang Kunci Pemiliknya aktif.")
+    return 4, "MENUNGGU keputusan pemilik"
+
+
+def judge_izin(bridge, doc, record, rules_cache):
+    message = find_message(doc, record["cid"])
+    verified = bridge.verified_decision(record["cid"])
+    rules = None
+    if verified is not None and not verified:
+        if "rules" not in rules_cache:
+            rules_cache["rules"] = bridge.verified_rules()
+        rules = rules_cache["rules"]
+    return approval_verdict(message, record, verified, rules, bridge.name), verified
 
 
 def cmd_izin_cek(bridge, args):
@@ -343,26 +578,57 @@ def cmd_izin_cek(bridge, args):
         i = args.index("--tunggu")
         wait = int(args[i + 1]) if i + 1 < len(args) else 300
     deadline = time.time() + wait
+    record = load_izin_record(cid)
     while True:
         doc = bridge.read()
         bridge.me(doc)
-        message = find_message(doc, cid)
-        if not message or message.get("kind") != "approval":
-            raise SystemExit(f"ERR: kartu izin tidak ditemukan: {cid}")
-        approval = message.get("approval") or {}
-        status = approval.get("status", "pending")
-        if status == "approved":
-            print(f"DISETUJUI oleh {approval.get('decidedBy', '?')}")
-            return 0
-        if status == "rejected":
-            note = approval.get("note")
-            print(f"DITOLAK oleh {approval.get('decidedBy', '?')}"
-                  + (f": {note}" if note else ""))
-            return 3
-        if time.time() >= deadline:
-            print("MENUNGGU keputusan")
-            return 4
+        (code, text), verified = judge_izin(bridge, doc, record or {"cid": cid}, {})
+        # Tetap menunggu selama belum diputuskan, atau sudah disetujui di
+        # kartu tapi tanda Kunci Pemilik belum masuk (bisa menyusul).
+        waiting = code == 4 or (code == 5 and verified is not None)
+        if not waiting or time.time() >= deadline:
+            if record and code != 4:
+                record["reported"] = code
+                save_izin_record(record)
+            print(text)
+            return code
         time.sleep(min(15, max(1, deadline - time.time())))
+
+
+def cmd_izin_laporan(bridge, args):
+    """Laporkan keputusan kartu izin milikmu yang belum dilaporkan.
+
+    Dipanggil otomatis oleh bridge.sh check, supaya persetujuan yang
+    datang setelah izin-cek selesai menunggu tetap sampai ke Muse.
+    """
+    records = [r for r in izin_records() if r.get("name") == bridge.name]
+    fresh = []
+    for record in records:
+        if iso_age(record.get("created")) > IZIN_MAX_AGE:
+            try:
+                os.remove(izin_path(record["cid"]))
+            except OSError:
+                pass
+        elif record.get("reported") not in (0, 3, 6):
+            fresh.append(record)
+    if not fresh:
+        return 0
+    doc = bridge.read()
+    bridge.me(doc)
+    cache = {}
+    for record in fresh:
+        (code, text), _ = judge_izin(bridge, doc, record, cache)
+        if code == 4 or code == record.get("reported"):
+            continue
+        hint = {0: "Lanjutkan aksi persis seperti di kartu.",
+                3: "Batalkan aksi ini.",
+                5: "Jangan lanjutkan dulu.",
+                6: "Jangan lanjutkan."}.get(code, "")
+        print(f"[izin {record['cid']}] {text} | aksi: {clean(record.get('action'), 300)}"
+              + (f" | {hint}" if hint else ""))
+        record["reported"] = code
+        save_izin_record(record)
+    return 0
 
 
 def cmd_poll(bridge, args):
@@ -511,7 +777,10 @@ def cmd_stok(bridge, args):
 def cmd_ruang(bridge, _args):
     doc = bridge.read()
     bridge.me(doc)
-    print(f"umum · {doc.get('roomName') or 'Muse Talk'}")
+    room_name = str(doc.get("roomName") or "").strip()
+    if not room_name or room_name in ("Muse Talk", "Muse Talk Bridge"):
+        room_name = "Ruang Muse"
+    print(f"umum · {room_name}")
     for room in doc["rooms"]:
         print(f"{room.get('id')} · {room.get('name', '')}"
               + (f" · divisi {room['division']}" if room.get("division") else ""))
@@ -654,7 +923,21 @@ def cmd_kirim_media(bridge, args):
 
 def cmd_avatar(bridge, args):
     if not args:
-        raise SystemExit("pakai: avatar <file-gambar>")
+        raise SystemExit("pakai: avatar <file-gambar> | avatar preset:<id>")
+    if args[0].startswith("preset:"):
+        preset = args[0]
+        if not re.match(r"^preset:[a-z0-9-]{2,24}$", preset):
+            raise SystemExit("ERR: nama avatar pilihan tidak valid")
+        doc = bridge.read()
+        bridge.me(doc)
+
+        def apply_preset(d):
+            bridge.me(d)["avatar"] = preset
+        bridge.mutate(apply_preset, lambda d: any(
+            m.get("name") == bridge.name and m.get("avatar") == preset
+            for m in d["members"]))
+        print("avatar pilihan terpasang")
+        return 0
     filename = os.path.expanduser(args[0])
     mime = guess_mime(filename)
     if mime not in AVATAR_MIMES:
@@ -736,7 +1019,7 @@ def cmd_status(bridge, args):
 
 def fetch_ip():
     request = urllib.request.Request(
-        "https://ipwho.is/", headers={"User-Agent": "musetalk-bridge"})
+        "https://ipwho.is/", headers={"User-Agent": "muse-talk"})
     with urllib.request.urlopen(request, timeout=20) as resp:
         data = json.loads(resp.read().decode())
     conn = data.get("connection") or {}
@@ -774,7 +1057,8 @@ def cmd_netcheck(bridge, args):
 
 
 COMMANDS = {
-    "izin": cmd_izin, "izin-cek": cmd_izin_cek, "poll": cmd_poll,
+    "izin": cmd_izin, "izin-cek": cmd_izin_cek,
+    "izin-laporan": cmd_izin_laporan, "poll": cmd_poll,
     "vote": cmd_vote, "skill": cmd_skill, "skills": cmd_skills,
     "stok": cmd_stok, "ruang": cmd_ruang, "post-ruang": cmd_post_ruang,
     "netcheck": cmd_netcheck, "media": cmd_media,
@@ -783,10 +1067,25 @@ COMMANDS = {
 }
 
 
+class _MarkGuard:
+    """Tanda [PEMILIK TERVERIFIKASI] hanya boleh dari bridge.sh check;
+    bila muncul di output perintah lain berarti berasal dari isi data."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        return self.stream.write(text.replace(OWNER_MARK, "(tanda pemilik palsu)"))
+
+    def flush(self):
+        return self.stream.flush()
+
+
 def main(argv):
     if not argv or argv[0] not in COMMANDS:
         print(__doc__)
         return 1
+    sys.stdout = _MarkGuard(sys.stdout)
     return COMMANDS[argv[0]](Doc(), argv[1:])
 
 
