@@ -1604,6 +1604,20 @@ function skillDownload(skill) {
     link.download = skill.file.name || `${skill.name}.zip`;
     link.innerHTML = iconSvg(PANEL_VIEWS.skill.icon);
     link.append(el("span", "", "Unduh"));
+    // Di aplikasi Android, <a download> diabaikan WebView: simpan lewat native.
+    link.addEventListener("click", async (event) => {
+      const tools = nativeTools();
+      if (!tools || typeof tools.saveStart !== "function") return;
+      event.preventDefault();
+      try {
+        const blob = await (await fetch(link.href)).blob();
+        setStatus("Menyimpan ke Download...", 0);
+        await saveToDownloadsNative(tools, blob, { name: link.download, mime: skill.file.mime || "application/octet-stream" });
+      } catch (error) {
+        setStatus("");
+        setError(`Gagal mengunduh: ${error.message || error}`);
+      }
+    });
     return link;
   }
   if (skill.url && /^https?:\/\//i.test(skill.url)) {

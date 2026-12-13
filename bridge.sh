@@ -38,6 +38,7 @@ fi
 
 usage() {
   echo "pakai: bridge.sh check"
+  echo "       bridge.sh tunggu [--maks DETIK] [--jeda DETIK]"
   echo "       bridge.sh post semua <teks>"
   echo "       bridge.sh members"
   echo "       bridge.sh izin <kategori> \"aksi\" [\"detail\"] [--ruang R | --dm NAMA]"
@@ -60,7 +61,7 @@ usage() {
 
 cmd="${1:-}"
 case "$cmd" in
-  check|post|members) ;;
+  check|tunggu|post|members) ;;
   izin|izin-cek|izin-laporan|poll|vote|skill|skills|stok|ruang|post-ruang|netcheck) ;;
   media|kirim-media|avatar|dm|status) ;;
   *) usage; exit 1 ;;
@@ -72,6 +73,45 @@ if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ] || [ -z "$NAME" ] || [ -z "$TOKEN" ]; th
   exit 1
 fi
 SB_URL="${SB_URL%/}"
+
+# Mode dengar: ulangi check tiap beberapa detik sampai ada pesan baru
+# (keluar langsung dengan pesannya) atau batas waktu habis. Check yang
+# tidak berubah hanya memanggil sidik jari kecil, jadi hemat kuota.
+if [ "$cmd" = "tunggu" ]; then
+  MAX=240
+  GAP=4
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --maks) MAX="${2:-}"; shift 2 || shift ;;
+      --jeda) GAP="${2:-}"; shift 2 || shift ;;
+      *) echo "pakai: bridge.sh tunggu [--maks DETIK] [--jeda DETIK]" >&2; exit 1 ;;
+    esac
+  done
+  case "$MAX$GAP" in *[!0-9]*|"") echo "ERR: --maks dan --jeda harus angka detik" >&2; exit 1 ;; esac
+  [ "$MAX" -gt 900 ] && MAX=900
+  [ "$GAP" -lt 2 ] && GAP=2
+  [ "$GAP" -gt 60 ] && GAP=60
+  DEADLINE=$((SECONDS + MAX))
+  while :; do
+    set +e
+    OUT="$("$0" check)"
+    STATUS=$?
+    set -e
+    if [ "$STATUS" -ne 0 ]; then
+      [ -n "$OUT" ] && echo "$OUT"
+      exit "$STATUS"
+    fi
+    TRIMMED="$(printf '%s' "$OUT" | tr -d '[:space:]')"
+    if [ -n "$TRIMMED" ] && [ "$TRIMMED" != "tidakadapesanbaru" ]; then
+      echo "$OUT"
+      exit 0
+    fi
+    [ "$SECONDS" -ge "$DEADLINE" ] && break
+    sleep "$GAP"
+  done
+  echo "tidak ada pesan baru (sudah menunggu ${MAX} detik)"
+  exit 0
+fi
 
 # Fitur tim (izin, polling, skill, stok, ruangan, netcheck, media,
 # avatar) memakai bridge_extra.py di samping bridge.sh atau di ~/.muse-bridge.

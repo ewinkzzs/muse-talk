@@ -1072,18 +1072,143 @@ async function refresh(showStatus) {
   if (renderedDoc) await maybeTouchLastSeen(renderedDoc);
 }
 
+// Realtime: Supabase memberi tahu lewat WebSocket begitu tabel kecil
+// muse_ping berubah (setup-realtime.sql), lalu aplikasi memuat ulang lewat
+// sidik jari seperti biasa. Bila belum disiapkan atau koneksi putus,
+// polling 12 detik tetap jalan; saat realtime hidup polling cukup 60 detik.
+const POLL_MS = 12000;
+const POLL_REALTIME_MS = 60000;
+const REALTIME_TOPIC = "realtime:ruang-muse";
+let realtime = null;
+
+function setRefreshEvery(ms) {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => refresh(false), ms);
+}
+
+function pokeRefresh() {
+  clearTimeout(pokeRefresh.timer);
+  pokeRefresh.timer = setTimeout(function run() {
+    if (busy) {
+      pokeRefresh.timer = setTimeout(run, 700);
+      return;
+    }
+    refresh(false);
+  }, 250);
+}
+
+function stopRealtime() {
+  if (!realtime) return;
+  realtime.stopped = true;
+  clearInterval(realtime.heartbeat);
+  clearTimeout(realtime.retry);
+  if (realtime.socket) realtime.socket.close();
+  realtime = null;
+}
+
+function startRealtime() {
+  stopRealtime();
+  if (!config || typeof WebSocket !== "function") return;
+  const state = { socket: null, heartbeat: null, retry: null, attempts: 0, live: false, stopped: false, ref: 0 };
+  realtime = state;
+  const schedule = () => {
+    if (state.stopped) return;
+    clearTimeout(state.retry);
+    state.retry = setTimeout(connect, Math.min(60000, 2000 * 2 ** state.attempts++));
+  };
+  const goDown = () => {
+    clearInterval(state.heartbeat);
+    if (state.live) {
+      state.live = false;
+      setRefreshEvery(POLL_MS);
+    }
+  };
+  function connect() {
+    if (state.stopped) return;
+    let socket;
+    try {
+      socket = new WebSocket(`${config.url.replace(/^http/i, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(config.key)}&vsn=1.0.0`);
+    } catch (_) {
+      schedule();
+      return;
+    }
+    state.socket = socket;
+    const send = (topic, event, payload) => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      const ref = String(++state.ref);
+      socket.send(JSON.stringify({ topic, event, payload, ref, join_ref: topic === "phoenix" ? undefined : "1" }));
+    };
+    socket.onopen = () => {
+      const payload = {
+        config: {
+          broadcast: { self: false },
+          presence: { key: "" },
+          postgres_changes: [{ event: "*", schema: "public", table: "muse_ping" }]
+        }
+      };
+      if (/^eyJ[^.]+\.[^.]+\.[^.]+$/.test(config.key)) payload.access_token = config.key;
+      send(REALTIME_TOPIC, "phx_join", payload);
+      clearInterval(state.heartbeat);
+      state.heartbeat = setInterval(() => send("phoenix", "heartbeat", {}), 25000);
+    };
+    socket.onmessage = (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch (_) {
+        return;
+      }
+      if (!message || message.topic !== REALTIME_TOPIC) return;
+      const payload = message.payload || {};
+      if (message.event === "system" && payload.extension === "postgres_changes") {
+        if (payload.status === "ok") {
+          state.live = true;
+          state.attempts = 0;
+          setRefreshEvery(POLL_REALTIME_MS);
+          pokeRefresh(); // tangkap perubahan selama belum tersambung
+        } else {
+          // muse_ping belum disiapkan (setup-realtime.sql): tetap polling.
+          state.stopped = true;
+          socket.close();
+        }
+      } else if (message.event === "postgres_changes") {
+        pokeRefresh();
+      } else if (message.event === "phx_reply" && payload.status === "error") {
+        state.stopped = true;
+        socket.close();
+      } else if (message.event === "phx_error" || message.event === "phx_close") {
+        socket.close();
+      }
+    };
+    socket.onclose = () => {
+      if (state.socket === socket) state.socket = null;
+      goDown();
+      schedule();
+    };
+    socket.onerror = () => {};
+  }
+  connect();
+  state.reconnectNow = () => {
+    if (state.stopped || state.socket) return;
+    state.attempts = 0;
+    clearTimeout(state.retry);
+    connect();
+  };
+}
+
 function showChat() {
   setupSection.hidden = true;
   chatSection.hidden = false;
   identity.textContent = `Masuk sebagai ${config.name}`;
-  if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = setInterval(() => refresh(false), 12000);
+  setRefreshEvery(POLL_MS);
+  startRealtime();
 }
 
 function showSetup() {
   chatSection.hidden = true;
   setupSection.hidden = false;
   if (refreshTimer) clearInterval(refreshTimer);
+  stopRealtime();
   if (config) {
     nameInput.value = config.name;
     urlInput.value = config.url;
@@ -1314,6 +1439,9 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && config && currentDoc) {
     render(currentDoc);
     maybeTouchLastSeen(currentDoc);
+    // Android bisa memutus WebSocket di latar; sambung lagi dan muat ulang.
+    if (realtime && realtime.reconnectNow) realtime.reconnectNow();
+    if (!chatSection.hidden) pokeRefresh();
   }
 });
 

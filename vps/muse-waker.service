@@ -1,0 +1,25 @@
+# Pembangun Muse: pantau Ruang Muse, bangunkan Muse lewat Muse Gadget SDK.
+# Dipasang oleh install-waker.sh; @RUN_AS@ diganti nama user layanan.
+[Unit]
+Description=Ruang Muse waker (bangunkan Muse saat ada pesan baru)
+Wants=network-online.target
+After=network-online.target musegadget.service
+
+[Service]
+User=@RUN_AS@
+Group=@RUN_AS@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/muse-waker/muse_waker.py run
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@HOME@/.muse-waker -/run/musegadget
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

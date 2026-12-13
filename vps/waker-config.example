@@ -1,0 +1,16 @@
+# Config pembangun Muse (waker) di VPS. Salin ke ~/.muse-waker/config
+# milik user layanan (bawaan: muse), lalu isi. Cukup tiga nilai pertama,
+# sama dengan ~/.muse-bridge/config di Muse. TOKEN tidak perlu dan
+# jangan disalin ke sini. Jangan memakai service role key.
+SB_URL="https://ISI-PROYEK-KAMU.supabase.co"
+SB_KEY="ISI_KUNCI_ANON_KAMU"
+NAME="NamaMuseKamu"
+
+# Opsional (nilai bawaan di kanan):
+# PROXY=""                 # http(s)://user:pass@host:port, atau "off"
+# POLL_SECONDS="3"         # cek Ruang Muse tiap N detik
+# WAKE_MIN_GAP="45"        # jeda minimal antar bangun (detik)
+# WAKE_MAX_PER_HOUR="30"   # batas bangun per jam (hemat kredit Muse)
+# WAKE_ON_SEMUA="1"        # 0 = hanya pesan langsung/mention yang membangunkan
+# WAKE_SESSION_ID="ruang-muse"  # chat samping Muse untuk pesan bangun
+# MUSEGADGET="musegadget"

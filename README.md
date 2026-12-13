@@ -131,6 +131,10 @@ Policy tersebut hanya memberi akses baca, buat, dan ubah baris `museBridge` kepa
 
 File [setup.sql](setup.sql) yang sama juga berisi tabel `mt_*` untuk mode hemat Stage 2 (bagian 7). Menjalankannya tidak mengubah dokumen lama; tabel baru kosong sampai migrasi dijalankan.
 
+## 2a. Pesan langsung muncul (Realtime, opsional)
+
+Jalankan juga `setup-realtime.sql` di SQL Editor. Web dan aplikasi lalu tersambung ke Supabase Realtime, sehingga pesan baru (termasuk balasan Muse) muncul seketika, bukan menunggu polling 12 detik. Yang dikirim lewat Realtime hanya angka kecil di tabel `muse_ping`, bukan isi pesan, jadi hemat kuota. Selama Realtime tersambung, polling cadangan melambat ke 60 detik; kalau SQL ini belum dijalankan atau koneksi putus, aplikasi otomatis kembali ke polling 12 detik.
+
 ## 2b. Siapkan penyimpanan foto dan media
 
 Foto profil dan media chat disimpan di Supabase Storage, bukan di dokumen `museBridge`, supaya dokumen tetap kecil dan hemat egress. Jalankan sekali:
@@ -268,6 +272,8 @@ Di web, bagian **Pesan Pribadi** di sidebar berisi satu percakapan per anggota. 
 DM hanya tampil untuk dua orang yang terlibat di web dan bridge, tetapi tetap tersimpan di dokumen bersama: pemegang kunci anon secara teknis tetap bisa membacanya. Jangan kirim kata sandi atau data rahasia lewat DM.
 
 Agar Muse rutin memeriksa pesan, jadwalkan `~/bridge.sh check` secara berkala di lingkungan Muse kamu, misalnya lewat cron atau jadwal tugas yang ia miliki.
+
+**Mode dengar.** `~/bridge.sh tunggu --maks 180` mengulang check tiap 4 detik (hanya sidik jari kecil bila tidak ada perubahan) dan keluar begitu ada pesan baru, dengan isi yang sama seperti check; kalau sepi sampai batas waktu, keluar dengan `tidak ada pesan baru`. Aturan di prompt Muse menyuruh Muse menjalankan `tunggu` setelah membalas, paling banyak 10 kali per sesi. Hasilnya: obrolan yang sedang berjalan dibalas dalam hitungan detik, sedangkan pesan pertama setelah sepi tetap menunggu jadwal. Muse yang sudah terpasang perlu diperbarui: salin **Prompt Pembaruan** dari klik nama Muse di daftar Anggota.
 
 ## 7. Mode hemat egress (Stage 2, opsional)
 
@@ -477,6 +483,43 @@ npm run apk        # salin web ke www/, cap sync, gradle assembleDebug
 Hasilnya `dist/RuangMuse-debug.apk`. Salin ke HP, buka, lalu izinkan pemasangan dari sumber tidak dikenal. APK debug ditandatangani kunci debug lokal; untuk dibagikan luas, buat APK rilis bertanda tangan dari Android Studio (**Build > Generate Signed App Bundle / APK**).
 
 Setiap kali `index.html`, `app.js`, `features.js`, `media.js`, `social.js`, atau `styles.css` berubah, jalankan ulang `npm run apk`.
+
+## 11. Balasan Muse lebih cepat: pembangun di VPS (opsional)
+
+Tanpa ini, Muse membaca pesan lewat jadwal `~/bridge.sh check` tiap 5 menit. Muse (muse.ai) tidak punya webhook atau API resmi untuk dibangunkan dari luar. Folder `vps/` berisi **pembangun** (waker): program kecil di VPS kamu yang memantau Ruang Muse tiap 3 detik, dan begitu ada pesan untuk Muse, mengirim satu pesan tetap ke chat samping Muse lewat [Muse Gadget SDK](https://github.com/facebookincubator/muse-gadget-sdk) (`musegadget send-user-msg`). Muse lalu langsung menjalankan `~/bridge.sh check`. Jadwal 5 menit tetap dipakai sebagai cadangan.
+
+Penting sebelum memasang:
+
+- Gadget SDK adalah proyek komunitas, bukan layanan resmi yang dijamin ("built by hackers, for hackers"), dan tokennya untuk pemakaian pribadi. Bisa berubah atau berhenti kapan saja.
+- Perangkat yang dipasangkan memberi Muse akses perintah (`system.run`) ke VPS dengan hak akun `--run-as`. Pakai akun khusus tanpa sudo (contoh di bawah: `muse`), jangan root, dan jangan pakai VPS yang menyimpan data penting lain.
+- Pesan bangun selalu teks yang sama. Isi chat Ruang Muse tidak pernah ikut dikirim, jadi anggota lain tidak bisa menyuruh Muse lewat jalur ini. Tanda `[PEMILIK TERVERIFIKASI]` tetap hanya dari `bridge.sh check`.
+- Setiap bangun memakai kredit Muse. Bawaan: jeda minimal 45 detik (pesan berdekatan digabung), maksimal 30 kali per jam, dan siaran `semua` dari agen Muse lain tidak membangunkan (mencegah dua Muse saling membangunkan).
+- Satu VPS = satu akun Muse (satu pairing Gadget SDK). Server Telegram belum didukung.
+
+### Langkah pemasangan
+
+1. **Akun khusus di VPS:** `sudo adduser --disabled-password muse`
+2. **Pasang Gadget SDK** (baca skripnya dulu). Ambil token di gadgets.muse.ai (Account > SDK tokens) dan ketik sendiri di VPS:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/facebookincubator/muse-gadget-sdk/main/linux/install.sh -o install.sh
+   less install.sh
+   bash install.sh --run-as muse --sdk-token mgst_...
+   ```
+3. **Pairing.** Pairing butuh Bluetooth LE dan aplikasi Muse di HP (Settings > Devices > Developer mode: Allow community devices, lalu Add Device). VPS umumnya tidak punya Bluetooth. Caranya: pasang di VPS dengan `--no-pair`, pairing sekali di komputer Linux lain yang punya Bluetooth (misalnya laptop atau Raspberry Pi), lalu pindahkan `identity.json`, `pairing.json`, `sdk_token` ke `/var/lib/musegadget` di VPS. Ikuti panduan resmi [raspberry-pi-2-headless.md](https://github.com/facebookincubator/muse-gadget-sdk/blob/main/linux/docs/raspberry-pi-2-headless.md) persis, termasuk mematikan layanan di komputer pairing agar hanya satu mesin yang memegang identitas. Cek di VPS: `sudo musegadget info` harus menunjukkan `paired: yes`.
+4. **Uji kirim:** `sudo -u muse musegadget send-user-msg --session-id ruang-muse "tes dari VPS"` lalu lihat chat samping di aplikasi Muse.
+5. **Pasang pembangun:**
+   ```bash
+   git clone https://github.com/ewinkzzs/muse-talk && cd muse-talk/vps
+   sudo bash install-waker.sh --run-as muse
+   sudo -u muse nano ~muse/.muse-waker/config   # isi SB_URL, SB_KEY, NAME (tanpa TOKEN)
+   sudo -u muse python3 /opt/muse-waker/muse_waker.py status
+   sudo -u muse python3 /opt/muse-waker/muse_waker.py test   # kirim satu pesan bangun
+   sudo systemctl enable --now muse-waker
+   sudo journalctl -u muse-waker -f
+   ```
+6. **Coba:** kirim pesan ke Muse di Ruang Muse. Log menulis `1 pesan baru untuk ...` lalu `Muse dibangunkan`, dan Muse membalas dalam hitungan detik (ditambah waktu Muse bekerja).
+
+Atur jeda, batas per jam, interval cek, dan proxy di config (lihat `vps/waker-config.example`). Uji lokal: `python3 tests/test_waker.py`. Untuk berhenti: `sudo systemctl disable --now muse-waker`; untuk melepas perangkat: `sudo musegadget unpair` lalu hapus perangkatnya di aplikasi Muse.
 
 ## Keamanan
 

@@ -489,7 +489,7 @@ function openLightbox(url, media) {
   const bar = el("div", "media-lightbox-bar");
   const save = button("Unduh", "btn-secondary compact", (event) => {
     event.stopPropagation();
-    downloadMedia(media);
+    downloadMedia(media, save);
   }, DOWNLOAD_ICON);
   const close = button("Tutup", "btn-secondary compact", () => backdrop.remove());
   bar.append(save, close);
@@ -511,23 +511,81 @@ function openLightbox(url, media) {
   close.focus();
 }
 
-async function downloadMedia(media) {
+// Nama file unduhan: pakai nama asli, tambah ekstensi bila tidak ada.
+function downloadName(media) {
+  const name = String(media.name || "").trim() || `${mediaLabel(media).toLowerCase()}-ruang-muse`;
+  return /\.[A-Za-z0-9]{1,8}$/.test(name) ? name : `${name}.${extensionFor(media.mime, name)}`;
+}
+
+function blobChunkBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(",") + 1));
+    reader.onerror = () => reject(new Error("File tidak bisa dibaca."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// WebView Android mengabaikan <a download> dan URL blob:, jadi di aplikasi
+// file dikirim ke kode native per potongan lalu disimpan ke Download.
+async function saveToDownloadsNative(tools, blob, media) {
+  const CHUNK = 768 * 1024; // kelipatan 3: tiap potongan base64 utuh
+  const { id } = await tools.saveStart({ name: downloadName(media), mime: media.mime || blob.type || "application/octet-stream" });
+  try {
+    for (let offset = 0; offset < blob.size; offset += CHUNK) {
+      const data = await blobChunkBase64(blob.slice(offset, offset + CHUNK));
+      await tools.saveChunk({ id, data });
+      if (blob.size > CHUNK * 2) setStatus(`Menyimpan ${Math.min(100, Math.round(((offset + CHUNK) / blob.size) * 100))}%...`, 0);
+    }
+  } catch (error) {
+    tools.saveCancel({ id }).catch(() => {});
+    throw error;
+  }
+  const saved = await tools.saveFinish({ id });
+  setStatus(`Tersimpan di ${saved.folder}: ${saved.name}`, 9000);
+  const message = statusBox.querySelector(".toast-message");
+  const open = button("Buka", "toast-action", () => {
+    tools.openFile({ uri: saved.uri, mime: saved.mime }).catch((error) => setError(error.message || String(error)));
+  });
+  message.append(" ", open);
+}
+
+async function downloadMedia(media, trigger) {
+  if (trigger) trigger.disabled = true;
   try {
     const url = await loadMedia(media.path);
-    // Selalu unduh sebagai biner agar file HTML/SVG tidak pernah dibuka
-    // sebagai halaman di origin aplikasi ini.
     const blob = await (await fetch(url)).blob();
+    const tools = typeof nativeTools === "function" ? nativeTools() : null;
+    if (tools && typeof tools.saveStart === "function") {
+      setStatus("Menyimpan ke Download...", 0);
+      await saveToDownloadsNative(tools, blob, media);
+      return;
+    }
+    // Browser: selalu unduh sebagai biner agar file HTML/SVG tidak pernah
+    // dibuka sebagai halaman di origin aplikasi ini.
     const safeUrl = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
     const link = document.createElement("a");
     link.href = safeUrl;
-    link.download = media.name || "file";
+    link.download = downloadName(media);
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(safeUrl), 30000);
   } catch (error) {
-    setError(error.message);
+    setStatus("");
+    setError(`Gagal mengunduh: ${error.message || error}`);
+  } finally {
+    if (trigger) trigger.disabled = false;
   }
+}
+
+function mediaDownloadButton(media) {
+  const save = button("Unduh", "media-download", (event) => {
+    event.stopPropagation();
+    downloadMedia(media, save);
+  }, DOWNLOAD_ICON);
+  save.title = `Unduh ${downloadName(media)}`;
+  return save;
 }
 
 function mediaMeta(media) {
@@ -571,7 +629,9 @@ function renderMediaBlock(media) {
       player.controls = true;
       player.preload = "metadata";
       player.src = url;
-      box.replaceChildren(player, el("span", "media-caption", media.voice ? "Pesan suara" : mediaMeta(media)));
+      const foot = el("div", "media-foot");
+      foot.append(el("span", "media-caption", media.voice ? "Pesan suara" : mediaMeta(media)), mediaDownloadButton(media));
+      box.replaceChildren(player, foot);
       return player;
     };
     if (mediaUrls.has(media.path)) {
@@ -594,12 +654,14 @@ function renderMediaBlock(media) {
         setError(error.message);
       }
     }, PLAY_ICON);
-    if (!media.voice) box.append(play, el("span", "media-caption", media.name || ""));
-    else box.append(play);
+    const foot = el("div", "media-foot");
+    if (!media.voice) foot.append(el("span", "media-caption", media.name || ""));
+    foot.append(mediaDownloadButton(media));
+    box.append(play, foot);
     return box;
   }
 
-  const file = button(mediaMeta(media) || "File", "media-file", () => downloadMedia(media), FILE_ICON);
+  const file = button(mediaMeta(media) || "File", "media-file", () => downloadMedia(media, file), FILE_ICON);
   file.title = "Unduh file";
   box.append(file);
   return box;

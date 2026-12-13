@@ -26,7 +26,10 @@ import com.getcapacitor.annotation.PermissionCallback;
  */
 @CapacitorPlugin(
     name = "NetTools",
-    permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) }
+    permissions = {
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = "storage", strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE })
+    }
 )
 public class NetToolsPlugin extends Plugin {
     private ConnectivityManager connectivity;
@@ -237,6 +240,89 @@ public class NetToolsPlugin extends Plugin {
             window.setStatusBarColor(color);
             call.resolve();
         });
+    }
+
+    // ------------------------------------------------ simpan file ke Download
+
+    @PluginMethod
+    public void saveStart(PluginCall call) {
+        try {
+            JSObject out = new JSObject();
+            out.put("id", FileSaver.start(getContext(), call.getString("name", "file"), call.getString("mime", "")));
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("File tidak bisa disiapkan: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void saveChunk(PluginCall call) {
+        String id = call.getString("id", "");
+        try {
+            FileSaver.append(id, call.getString("data", ""));
+            call.resolve();
+        } catch (Exception e) {
+            FileSaver.cancel(id);
+            call.reject("File gagal ditulis: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void saveCancel(PluginCall call) {
+        FileSaver.cancel(call.getString("id", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void saveFinish(PluginCall call) {
+        if (FileSaver.needsLegacyPermission() && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "storagePermissionResult");
+            return;
+        }
+        finishSave(call);
+    }
+
+    @PermissionCallback
+    private void storagePermissionResult(PluginCall call) {
+        if (getPermissionState("storage") != PermissionState.GRANTED) {
+            FileSaver.cancel(call.getString("id", ""));
+            call.reject("Izin penyimpanan ditolak, file tidak disimpan.");
+            return;
+        }
+        finishSave(call);
+    }
+
+    private void finishSave(PluginCall call) {
+        try {
+            FileSaver.Saved saved = FileSaver.finish(getContext(), call.getString("id", ""));
+            JSObject out = new JSObject();
+            out.put("uri", saved.uri.toString());
+            out.put("name", saved.name);
+            out.put("mime", saved.mime);
+            out.put("size", saved.size);
+            out.put("folder", "Download/" + FileSaver.FOLDER);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("File gagal disimpan: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        String uri = call.getString("uri", "");
+        if (!uri.startsWith("content://")) {
+            call.reject("Alamat file tidak valid");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(android.net.Uri.parse(uri), FileSaver.safeMime(call.getString("mime", "")));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(Intent.createChooser(intent, "Buka dengan").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (RuntimeException e) {
+            call.reject("Tidak ada aplikasi untuk membuka file ini");
+        }
     }
 
     @PluginMethod
