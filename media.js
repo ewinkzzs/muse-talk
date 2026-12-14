@@ -628,6 +628,9 @@ function renderMediaBlock(media) {
       const player = el(kind, "media-player");
       player.controls = true;
       player.preload = "metadata";
+      // Menu "Download" bawaan pemutar tidak jalan di WebView APK (URL blob:);
+      // sembunyikan, pakai tombol Unduh di bawahnya.
+      player.setAttribute("controlsList", "nodownload");
       player.src = url;
       const foot = el("div", "media-foot");
       foot.append(el("span", "media-caption", media.voice ? "Pesan suara" : mediaMeta(media)), mediaDownloadButton(media));
